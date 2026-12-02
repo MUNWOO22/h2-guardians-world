@@ -232,7 +232,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
     <section class="gis" id="gis" aria-label="H2 가디언즈 GIS 지도" hidden>
       <div class="head">
         <div class="row1"><strong>H2 가디언즈 현장 지도</strong><button type="button" class="x" id="gisClose" aria-label="지도 닫기">✕</button></div>
-        <p class="sub">기준점: 마곡나루역(37.56722, 126.82944). SHE 업무 구역 배치는 가상 예시이며 1칸 = 4m로 환산했습니다.</p>
+        <p class="sub">기준점: 서남물재생센터(서울 강서구 양천로 201 · 37.57845, 126.82080). 에코심플렉스 바이오가스 수소스테이션이 있는 곳이며, SHE 업무 구역 배치는 가상 예시이고 1칸 = 4m로 환산했습니다.</p>
         <p class="sub" id="gisCoord">내 위치: 입장 후 표시</p>
         <div class="tools" id="gisTools">
           <button type="button" data-f="all" aria-pressed="true">전체</button>
@@ -394,7 +394,7 @@ for(let x=-33;x<34;x+=4)box(2,0.07,0.25,'#ffc23d',x,0.04,0,{cast:false});
 box(70,0.08,0.4,'#c9cfd8',0,0.04,-3.2,{cast:false,recv:true});box(70,0.08,0.4,'#c9cfd8',0,0.04,3.2,{cast:false,recv:true});
 // entry gate
 box(0.6,5,0.6,'#24344d',-30,2.5,-3.6,{solid:true});box(0.6,5,0.6,'#24344d',-30,2.5,3.6,{solid:true});
-const gateM=signMat('PROJECT H2 GUARDIANS','마곡나루 · 수소 현장 SHE','#0e1a30','#3fe0ff');
+const gateM=signMat('PROJECT H2 GUARDIANS','서남물재생센터 · 수소 현장 SHE','#0e1a30','#3fe0ff');
 const gate=box(0.4,1.6,7.8,[M('#0e1a30'),gateM,M('#0e1a30'),M('#0e1a30'),M('#0e1a30'),M('#0e1a30')],-30,5.2,0);
 // the -x face carries the sign: the opening camera looks at it from outside the gate
 
@@ -672,14 +672,14 @@ window.movePlayerTo=movePlayerTo;
 
 /* ---------- H2GuardianGIS (vanilla port of the React component) ---------- */
 const LF=window.L; // Leaflet; the 3D code above already uses the name L for a zone helper
-// Georeference: world (0,0) = Magongnaru station (37.56722 N, 126.82944 E, en.wikipedia.org/wiki/Magongnaru_station); 1 world unit = 4 m.
+// Georeference: world (0,0) = Seonam Water Reclamation Center, 201 Yangcheon-ro, Gangseo-gu (37.57845 N, 126.82080 E, Google Places); 1 world unit = 4 m.
 // The plant layout around it is a virtual demo; replace with surveyed facility coordinates.
-const GEO={lat:37.56722,lng:126.82944,m:4};
+const GEO={lat:37.57845,lng:126.82080,m:4};
 const toLL=(x,z)=>[GEO.lat-z*GEO.m/111320,GEO.lng+x*GEO.m/(111320*Math.cos(GEO.lat*Math.PI/180))];
 function whereXZ(w){if(w==='assembly')return{x:-29,z:11};if(w==='reformer')return{x:26.6,z:-12};const q=ZONES[w];return{x:q.x,z:q.z-3.5*q.s}}
 const PLACE={chonggwal:'통제실',heukhwa:'작업허가소',minjeong:'정비 대기실',hyeongang:'압축기실',munwoo:'교육장',assembly:'비상 집결지',reformer:'바이오가스 개질설비'};
 const SITES=[
-  {id:'station',name:'마곡나루역 · 기준점',type:'landmark',world:{x:0,z:0},description:'GIS 기준점(서울 지하철 9호선·공항철도). 주변 현장 배치는 가상 예시입니다.'},
+  {id:'station',name:'서남물재생센터 · 기준점',type:'landmark',world:{x:0,z:0},description:'GIS 기준점(서울 강서구 양천로 201). 하수 처리 과정의 바이오가스로 수소를 만드는 에코심플렉스 수소스테이션이 있는 곳입니다. 주변 현장 배치는 가상 예시입니다.'},
   ...SHE.map(a=>({id:a.id,name:'SHE '+a.area+' · '+PLACE[a.where],type:a.where==='assembly'?'assembly':'facility',world:whereXZ(a.where),area:a,
     description:'기본 메뉴: '+a.menus+' / 수소발전소 추가: '+a.h2})),
   {id:'charging',name:'수소충전소 · 안전 신문고',type:'facility',world:whereXZ('hyeonmin'),description:'안전관리의 안전 신문고(아차사고 사진 신고) 체험 지점입니다.'},
@@ -689,7 +689,7 @@ const GCOL={facility:'#2563eb',assembly:'#059669',landmark:'#f59e0b'};
 function sitePlanURL(){
   const zc={chonggwal:'#d9cdb8',munwoo:'#cfe0f2',minjeong:'#d6e6d8',heukhwa:'#efd2d2',hyeongang:'#d0d6de',hyeonmin:'#dfe6ea'};
   let z='';Object.keys(ZONES).forEach(id=>{const q=ZONES[id];z+=`<rect x="${q.x-7}" y="${q.z-6}" width="14" height="12" fill="${zc[id]}" stroke="#24344d" stroke-width=".3"/><text x="${q.x}" y="${q.z+0.6}" font-size="1.7" font-weight="700" text-anchor="middle" fill="#0e1a30" font-family="sans-serif">${HEROES[id].zone}</text>`});
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-34 -20 68 40" width="680" height="400"><rect x="-34" y="-20" width="68" height="40" fill="#8fae7a"/><rect x="-33" y="-3" width="66" height="6" fill="#5b6676"/><line x1="-33" y1="0" x2="33" y2="0" stroke="#ffc23d" stroke-width=".25" stroke-dasharray="2 2"/>${z}<circle cx="30" cy="-12" r="1.4" fill="#c9d4df" stroke="#24344d" stroke-width=".3"/><text x="30" y="-14.2" font-size="1.3" font-weight="700" text-anchor="middle" fill="#0e1a30" font-family="sans-serif">개질설비</text><rect x="-31.5" y="8.5" width="5" height="5" fill="#3ddc97"/><text x="-29" y="7.6" font-size="1.3" font-weight="700" text-anchor="middle" fill="#0e1a30" font-family="sans-serif">집결지</text><rect x="-30.4" y="-3.9" width=".8" height="7.8" fill="#0e1a30"/><text x="0" y="-0.6" font-size="1.3" font-weight="700" text-anchor="middle" fill="#ffffff" font-family="sans-serif">마곡나루역 기준점</text></svg>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-34 -20 68 40" width="680" height="400"><rect x="-34" y="-20" width="68" height="40" fill="#8fae7a"/><rect x="-33" y="-3" width="66" height="6" fill="#5b6676"/><line x1="-33" y1="0" x2="33" y2="0" stroke="#ffc23d" stroke-width=".25" stroke-dasharray="2 2"/>${z}<circle cx="30" cy="-12" r="1.4" fill="#c9d4df" stroke="#24344d" stroke-width=".3"/><text x="30" y="-14.2" font-size="1.3" font-weight="700" text-anchor="middle" fill="#0e1a30" font-family="sans-serif">개질설비</text><rect x="-31.5" y="8.5" width="5" height="5" fill="#3ddc97"/><text x="-29" y="7.6" font-size="1.3" font-weight="700" text-anchor="middle" fill="#0e1a30" font-family="sans-serif">집결지</text><rect x="-30.4" y="-3.9" width=".8" height="7.8" fill="#0e1a30"/><text x="0" y="-0.6" font-size="1.3" font-weight="700" text-anchor="middle" fill="#ffffff" font-family="sans-serif">서남물재생센터 기준점</text></svg>`;
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
 const gis={map:null,markers:null,meas:null,plan:null,player:null,filter:'all',measuring:false,start:null,selected:null,timer:null};
@@ -730,7 +730,7 @@ function select(site){
 function onSelectSite(site){if(movePlayerTo(site.world.x,site.world.z,site.name.split(' · ')[0])){closeGis();if(viewMode!=='close'){viewMode='close';$('#view').textContent='전체 보기'}}}
 function openGis(){gisEl.hidden=false;$('#mini').hidden=true;$('#joy').hidden=true;$('#hint').hidden=true;
   if(!gis.map&&!gisInit())return;setTimeout(()=>gis.map.invalidateSize(),0);
-  const tick=()=>{if(gis.player&&me.ch){const ll=toLL(me.x,me.z);gis.player.setLatLng(ll);$('#gisCoord').textContent='내 위치: '+ll[0].toFixed(5)+', '+ll[1].toFixed(5)+' · 마곡나루역에서 '+Math.round(Math.hypot(me.x,me.z)*GEO.m)+'m'}};tick();clearInterval(gis.timer);gis.timer=setInterval(tick,300)}
+  const tick=()=>{if(gis.player&&me.ch){const ll=toLL(me.x,me.z);gis.player.setLatLng(ll);$('#gisCoord').textContent='내 위치: '+ll[0].toFixed(5)+', '+ll[1].toFixed(5)+' · 서남물재생센터 기준점에서 '+Math.round(Math.hypot(me.x,me.z)*GEO.m)+'m'}};tick();clearInterval(gis.timer);gis.timer=setInterval(tick,300)}
 function closeGis(){gisEl.hidden=true;clearInterval(gis.timer);if(!openNpc){$('#mini').hidden=false;$('#joy').hidden=false}}
 $('#gisBtn').onclick=()=>{if(gisEl.hidden){if(!$('#she').hidden)$('#she').hidden=true;openGis()}else closeGis()};$('#gisClose').onclick=closeGis;
 $('#gisTools').onclick=e=>{const b=e.target.closest('button');if(!b||!gis.map)return;
