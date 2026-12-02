@@ -232,7 +232,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
     <section class="gis" id="gis" aria-label="H2 가디언즈 GIS 지도" hidden>
       <div class="head">
         <div class="row1"><strong>H2 가디언즈 현장 지도</strong><button type="button" class="x" id="gisClose" aria-label="지도 닫기">✕</button></div>
-        <p class="sub">기준점: 서남물재생센터(서울 강서구 양천로 201 · 37.57845, 126.82080). 에코심플렉스 바이오가스 수소스테이션이 있는 곳이며, SHE 업무 구역 배치는 가상 예시이고 1칸 = 4m로 환산했습니다.</p>
+        <p class="sub">기준점: 서남물재생센터 부지(서울 강서구 양천로 201 · 37.57863, 126.82250). 에코심플렉스 바이오가스 수소스테이션이 있는 곳이며, SHE 업무 구역 배치는 가상 예시이고 1칸 = 4m로 환산했습니다.</p>
         <p class="sub" id="gisCoord">내 위치: 입장 후 표시</p>
         <div class="tools" id="gisTools">
           <button type="button" data-f="all" aria-pressed="true">전체</button>
@@ -672,9 +672,9 @@ window.movePlayerTo=movePlayerTo;
 
 /* ---------- H2GuardianGIS (vanilla port of the React component) ---------- */
 const LF=window.L; // Leaflet; the 3D code above already uses the name L for a zone helper
-// Georeference: world (0,0) = Seonam Water Reclamation Center, 201 Yangcheon-ro, Gangseo-gu (37.57845 N, 126.82080 E, Google Places); 1 world unit = 4 m.
+// Georeference: world (0,0) = Seonam Water Reclamation Center, 201 Yangcheon-ro, Gangseo-gu (address point 37.57845 N, 126.82080 E via Google Places, shifted ~150 m east and ~20 m north so the layout sits inside the plant grounds: 37.57863 N, 126.82250 E); 1 world unit = 4 m.
 // The plant layout around it is a virtual demo; replace with surveyed facility coordinates.
-const GEO={lat:37.57845,lng:126.82080,m:4};
+const GEO={lat:37.57863,lng:126.82250,m:4};
 const toLL=(x,z)=>[GEO.lat-z*GEO.m/111320,GEO.lng+x*GEO.m/(111320*Math.cos(GEO.lat*Math.PI/180))];
 function whereXZ(w){if(w==='assembly')return{x:-29,z:11};if(w==='reformer')return{x:26.6,z:-12};const q=ZONES[w];return{x:q.x,z:q.z-3.5*q.s}}
 const PLACE={chonggwal:'통제실',heukhwa:'작업허가소',minjeong:'정비 대기실',hyeongang:'압축기실',munwoo:'교육장',assembly:'비상 집결지',reformer:'바이오가스 개질설비'};
