@@ -238,7 +238,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
     <div class="sheet" id="sheet" hidden></div>
   </div>
   <form class="chat" id="chat">
-    <input id="msg" type="text" maxlength="60" placeholder="말풍선으로 인사하기" autocomplete="off">
+    <input id="msg" type="text" maxlength="60" placeholder="Enter 키로 채팅 · 말풍선으로 인사하기" autocomplete="off">
     <div class="emo" id="emo"><button type="button" data-e="👋" aria-label="손 흔들기">👋</button><button type="button" data-e="👍" aria-label="좋아요">👍</button><button type="button" data-e="⚠️" aria-label="주의">⚠️</button><button type="button" data-e="🎉" aria-label="축하">🎉</button></div>
     <button class="btn" type="submit">보내기</button>
   </form>
@@ -561,6 +561,13 @@ function bubbleSprite(text){
 function showBubble(holder,text){if(!holder.ch)return;if(holder.bubble)holder.ch.g.remove(holder.bubble);holder.bubble=bubbleSprite(text);holder.ch.g.add(holder.bubble);holder.bubbleT=performance.now()+5000}
 
 /* ---------- input ---------- */
+addEventListener('keydown',e=>{const tg=e.target&&e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||tg==='BUTTON'&&e.key==='Enter')return;
+  const pickOpen=!$('#pick').hidden,panelOpen=[...document.querySelectorAll('.gis')].some(x=>!x.hidden);
+  if(!pickOpen&&!panelOpen&&me.ch&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    if(e.key==='Enter'){e.preventDefault();for(const k in keys)keys[k]=false;$('#msg').focus();return}
+    if(e.key==='Process'||(e.key.length===1&&!/[wasd ]/i.test(e.key))){for(const k in keys)keys[k]=false;$('#msg').focus();return}
+  }
+});
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.length===1?e.key.toLowerCase():e.key;
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','w','a','s','d'].includes(k)){keys[k]=true;e.preventDefault()}});
 addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false});
@@ -702,7 +709,8 @@ sheEl.addEventListener('keydown',e=>e.stopPropagation());
 /* ---------- chat ---------- */
 let room=null,user=null;
 function say(text){showBubble(me,text);if(window.__MP)__MP.feed(__MP.uid,text,true);if(room)room.emit('say',{text}).catch(()=>{})}
-$('#chat').onsubmit=e=>{e.preventDefault();const t=$('#msg').value.trim().slice(0,60);if(!t||!me.ch)return;if(window.__MP&&__MP.isMuted()){flash('관리자가 채팅을 제한했어요');return}say(t);if(window.__MP)__MP.logChat(t);$('#msg').value=''};
+$('#msg').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$('#msg').blur()}});
+$('#chat').onsubmit=e=>{e.preventDefault();setTimeout(()=>$('#msg').blur(),0);const t=$('#msg').value.trim().slice(0,60);if(!t||!me.ch)return;if(window.__MP&&__MP.isMuted()){flash('관리자가 채팅을 제한했어요');return}say(t);if(window.__MP)__MP.logChat(t);$('#msg').value=''};
 $('#emo').onclick=e=>{const b=e.target.closest('button');if(b&&me.ch)say(b.dataset.e)};
 
 /* ---------- picker ---------- */
