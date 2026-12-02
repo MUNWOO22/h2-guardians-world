@@ -141,6 +141,12 @@ body{color:var(--fg);font-family:var(--body);font-size:15px;overflow:hidden;
 .mp .chatf{display:flex;gap:6px}.mp .chatf input{flex:1;min-width:0}
 .mp .emos{display:flex;gap:6px;flex-wrap:wrap}.mp .emos button{font-size:20px;background:var(--panel);border:1.5px solid var(--line);border-radius:10px;padding:6px 10px;cursor:pointer}
 .mp .scroll{overflow-x:auto}
+.feed{position:absolute;left:12px;bottom:150px;width:min(340px,calc(100% - 150px));display:flex;flex-direction:column;gap:4px;pointer-events:none;z-index:6}
+.feed p{margin:0;align-self:flex-start;max-width:100%;background:rgba(7,22,48,.82);color:var(--fg);border-radius:10px;padding:5px 9px;font-size:13px;line-height:1.35;overflow-wrap:anywhere;transition:opacity .6s}
+.feed p b{color:var(--cyan);margin-right:6px;font-weight:700}
+.feed p.me b{color:var(--amber)}
+.feed p.old{opacity:.55}
+@media (max-width:560px){.feed{bottom:160px;width:calc(100% - 140px)}.feed p{font-size:12px}}
 .flash{position:absolute;left:50%;top:56px;transform:translateX(-50%);background:var(--amber);color:var(--ink);font-weight:700;border-radius:12px;padding:8px 14px;font-size:14px;z-index:12;pointer-events:none;opacity:0;transition:opacity .25s;max-width:calc(100% - 24px);text-align:center}
 .flash.show{opacity:1}
 
@@ -189,6 +195,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
     <div class="cam"><button type="button" id="sheBtn">SHE 메뉴</button><button type="button" id="gisBtn">GIS 지도</button><button type="button" id="view">가까이 보기</button></div>
     <div class="flash" id="flash" role="status" aria-live="polite"></div>
     <div class="notice" id="notice" role="status" hidden></div>
+    <div class="feed" id="feed" aria-live="polite" aria-label="실시간 채팅"></div>
     <section class="gis mp" id="mp" aria-label="함께하기: 캐릭터, 미션, 채팅, 관리" hidden>
       <div class="head">
         <div class="row1"><strong>함께하기</strong><button type="button" class="x" id="mpClose" aria-label="함께하기 닫기">✕</button></div>
@@ -694,7 +701,7 @@ sheEl.addEventListener('keydown',e=>e.stopPropagation());
 
 /* ---------- chat ---------- */
 let room=null,user=null;
-function say(text){showBubble(me,text);if(room)room.emit('say',{text}).catch(()=>{})}
+function say(text){showBubble(me,text);if(window.__MP)__MP.feed(__MP.uid,text,true);if(room)room.emit('say',{text}).catch(()=>{})}
 $('#chat').onsubmit=e=>{e.preventDefault();const t=$('#msg').value.trim().slice(0,60);if(!t||!me.ch)return;if(window.__MP&&__MP.isMuted()){flash('관리자가 채팅을 제한했어요');return}say(t);if(window.__MP)__MP.logChat(t);$('#msg').value=''};
 $('#emo').onclick=e=>{const b=e.target.closest('button');if(b&&me.ch)say(b.dataset.e)};
 
@@ -725,7 +732,7 @@ async function connect(){
     $('#mode').textContent='접속 '+(peers.size+1)+'명';
     resolveNames([...new Set(list.filter(p=>p.by&&!p.isMe&&!nameCache[p.by]).map(p=>p.by))]);};
   room.onPeers(ch=>sync(ch.peers));sync(room.peers());
-  room.on('say',m=>{if(m.isMe)return;if(window.__MP&&__MP.isMuted(m.by))return;const p=peers.get(m.peer);const t=m.data&&typeof m.data.text==='string'?m.data.text.slice(0,60):'';if(p&&p.ch&&t)showBubble(p,t)});
+  room.on('say',m=>{if(m.isMe)return;if(window.__MP&&__MP.isMuted(m.by))return;const p=peers.get(m.peer);const t=m.data&&typeof m.data.text==='string'?m.data.text.slice(0,60):'';if(p&&p.ch&&t)showBubble(p,t);if(t&&window.__MP)__MP.feed(m.by,t,false)});
   if(me.hero)room.presence({x:+me.x.toFixed(2),z:+me.z.toFixed(2),r:+me.yaw.toFixed(2),hero:me.hero}).catch(()=>{});
 }
 setTimeout(()=>{if($('#mode').textContent==='연결 중…')$('#mode').textContent='혼자 둘러보기'},10000);
@@ -872,6 +879,20 @@ function closeMP(){panel.hidden=true;if(!me.ch&&MP.fromPick){MP.fromPick=false;$
 $('#mpBtn').onclick=()=>panel.hidden?openMP():closeMP();$('#mpClose').onclick=closeMP;
 panel.addEventListener('keydown',e=>e.stopPropagation());
 
+/* ---- on-screen chat feed (last 5 lines, also fed from saved chat so nothing is missed) ---- */
+const feedEl=$('#feed');MP.feedItems=[];let feedSeeded=false;
+function drawFeed(){const now=Date.now();feedEl.textContent='';MP.feedItems.slice(-5).forEach(it=>{const p=document.createElement('p');if(it.me)p.className='me';if(now-it.t>30000)p.classList.add('old');
+  const b=document.createElement('b');b.textContent=it.me?(MP.nick||me.name||'나'):(MP.nickOf(it.by)||'팀원');p.append(b,document.createTextNode(it.text));feedEl.append(p)})}
+function feedHas(by,text,t){return MP.feedItems.some(it=>it.by===by&&it.text===text&&Math.abs(it.t-t)<20000)}
+MP.feed=(by,text,mine)=>{text=String(text||'').slice(0,60);if(!text)return;if(!mine&&MP.isMuted(by))return;const t=Date.now();if(feedHas(by,text,t))return;
+  MP.feedItems.push({by,text,t,me:!!mine});MP.feedItems=MP.feedItems.slice(-20);drawFeed()};
+function feedFromChats(){const all=[];Object.entries(MP.chats).forEach(([id,arr])=>{if(MP.isMuted(id))return;(arr||[]).forEach(e=>all.push({by:id,text:String(e.text||'').slice(0,60),t:Number(e.t)||0,me:id===MP.uid}))});
+  all.sort((a,b)=>a.t-b.t);
+  if(!feedSeeded){feedSeeded=true;MP.feedItems=all.slice(-5);drawFeed();return}
+  let added=false;all.filter(e=>Date.now()-e.t<120000).forEach(e=>{if(!feedHas(e.by,e.text,e.t)){MP.feedItems.push(e);added=true}});
+  if(added){MP.feedItems.sort((a,b)=>a.t-b.t);MP.feedItems=MP.feedItems.slice(-20);drawFeed()}}
+setInterval(drawFeed,10000);
+
 /* ---- notice banner ---- */
 function showNotice(){const n=String(MP.settings.notice||'').slice(0,80);$('#notice').hidden=!n;$('#notice').textContent=n?'공지 · '+n:''}
 
@@ -901,7 +922,7 @@ async function start(){
       MP.priv.resetSeen=mine.resetAt;MP.missions={};MP.priv.visited=[];MP.priv.flags={};badges.clear();setBadge();refreshMarks();try{localStorage.setItem('h2world-badges','[]')}catch(e){}
       flash('관리자가 점수와 미션을 초기화했어요');queueSave()}
     refreshBtn();peers.forEach(setPeerTag);if(!panel.hidden&&MP.tab!=='char')render()},()=>{$('#mpWho').textContent='참가자 정보를 불러오지 못했어요.'});
-  db.collection('chat').onSnapshot(snap=>{const next={};snap.docs.forEach(d=>{const v=d.data()||{};next[d.id]=Array.isArray(v.entries)?v.entries.slice(-30):[]});MP.chats=next;if(!panel.hidden&&MP.tab==='chat')render()},()=>{});
+  db.collection('chat').onSnapshot(snap=>{const next={};snap.docs.forEach(d=>{const v=d.data()||{};next[d.id]=Array.isArray(v.entries)?v.entries.slice(-30):[]});MP.chats=next;feedFromChats();if(!panel.hidden&&MP.tab==='chat')render()},()=>{});
   db.doc('admin/settings').onSnapshot(s=>{const d=s.exists?(s.data()||{}):{};MP.settings={notice:typeof d.notice==='string'?d.notice:'',muted:Array.isArray(d.muted)?d.muted.filter(x=>typeof x==='string'):[]};showNotice();if(!panel.hidden&&(MP.tab==='admin'||MP.tab==='chat'))render()},()=>{});
   if(checkMissions())queueSave();refreshBtn();
 }

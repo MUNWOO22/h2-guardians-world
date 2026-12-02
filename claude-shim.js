@@ -10,6 +10,7 @@
   var cfg = window.H2_CONFIG || {};
   var configured = !!(cfg.SUPABASE_URL && cfg.SUPABASE_PUBLISHABLE_KEY && cfg.SUPABASE_URL.indexOf('YOUR_PROJECT') < 0 && window.supabase && window.supabase.createClient);
   var sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
+  if (sb && sb.auth && sb.auth.onAuthStateChange) sb.auth.onAuthStateChange(function(ev, session){ if (session && session.access_token && sb.realtime && sb.realtime.setAuth) { try { sb.realtime.setAuth(session.access_token); } catch (e) {} } });
 
   /* ---------- auth ---------- */
   var authP = null;
@@ -20,6 +21,7 @@
         var s = await sb.auth.getSession();
         var u = s && s.data && s.data.session && s.data.session.user;
         if (!u) { var r = await sb.auth.signInAnonymously(); if (r.error) throw r.error; u = r.data.user; }
+        try { var s2 = await sb.auth.getSession(); var tok = s2 && s2.data && s2.data.session && s2.data.session.access_token; if (tok && sb.realtime && sb.realtime.setAuth) sb.realtime.setAuth(tok); } catch (e) {}
         return u || null;
       } catch (e) { console.warn('[H2] 로그인 실패:', e && e.message); return null; }
     })();
@@ -38,7 +40,10 @@
     var want = depth(coll) + 1;
     return (r.data || []).filter(function(x){ return depth(x.path) === want; });
   }
+  var pollTimer = null;
+  function ensurePoll(){ if (pollTimer) return; pollTimer = setInterval(function(){ if (document.visibilityState === 'visible') listeners.forEach(function(l){ l.refresh(); }); }, 5000); }
   function ensureChanges(){
+    ensurePoll();
     if (changesChannel) return;
     changesChannel = sb.channel('h2-docs-changes')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, function(ev){
@@ -95,31 +100,58 @@
     search: async function(){ return []; }
   };
 
-  /* ---------- room ---------- */
+  /* ---------- room ----------
+     Supabase limits how often presence can change, so a moving character must not re-track on every step.
+     Identity (hero, and a position snapshot) goes through presence at most every 3 s;
+     live positions go through broadcast 'pos' messages and are merged into what peers() returns. */
   var tabId = Math.random().toString(36).slice(2, 10);
-  var roomCh = null, myPresence = {}, peerHandlers = [], topicHandlers = {}, joined = null, lastPeers = [];
-  function buildPeers(uid){
+  var roomCh = null, myPresence = {}, peerHandlers = [], topicHandlers = {}, joined = null, lastPeers = [], liveUser = null;
+  var livePos = {};         // peer key -> latest {x,z,r} from broadcast
+  var trackTimer = null, lastTrack = 0;
+  var MOVE_KEYS = { x: 1, z: 1, r: 1 };
+  function buildPeers(){
     var st = roomCh ? roomCh.presenceState() : {}; var out = [];
     Object.keys(st).forEach(function(key){ var metas = st[key] || []; var m = metas[metas.length - 1] || {};
-      out.push({ peer: key, by: m.by || null, isMe: key === tabId, sameTab: key === tabId, kind: 'viewer', guest: false, presence: m.p || {}, updatedAt: m.t || 0 }); });
+      var pr = Object.assign({}, m.p || {}, livePos[key] || {});
+      out.push({ peer: key, by: m.by || null, isMe: key === tabId, sameTab: key === tabId, kind: 'viewer', guest: false, presence: pr, updatedAt: m.t || 0 }); });
+    Object.keys(livePos).forEach(function(k){ if (!st[k]) delete livePos[k]; });
     return out;
+  }
+  function firePeers(){ lastPeers = buildPeers(); peerHandlers.forEach(function(h){ try { h({ peers: lastPeers, joined: [], left: [], updated: [] }); } catch (e) {} }); }
+  function doTrack(){ if (!roomCh || !liveUser) return; lastTrack = Date.now(); trackTimer = null; try { roomCh.track({ by: liveUser.id, p: myPresence, t: lastTrack }); } catch (e) {} }
+  function scheduleTrack(now){ if (now || Date.now() - lastTrack > 3000) { clearTimeout(trackTimer); doTrack(); } else if (!trackTimer) trackTimer = setTimeout(doTrack, 3000 - (Date.now() - lastTrack)); }
+  function subscribeRoom(u){
+    return new Promise(function(res){
+      roomCh = sb.channel(cfg.ROOM_NAME || 'h2-guardians-world', { config: { presence: { key: tabId }, broadcast: { self: false } } });
+      roomCh.on('presence', { event: 'sync' }, firePeers);
+      roomCh.on('broadcast', { event: 'pos' }, function(ev){ var p = ev.payload || {}; if (!p.peer || p.peer === tabId) return; livePos[p.peer] = { x: +p.x, z: +p.z, r: +p.r }; firePeers(); });
+      roomCh.on('broadcast', { event: 'msg' }, function(ev){ var p = ev.payload || {}; var hs = topicHandlers[p.topic] || []; hs.forEach(function(h){ try { h({ topic: p.topic, data: p.data, peer: p.peer, by: p.by || null, isMe: false, sameTab: false, kind: 'viewer', guest: false }); } catch (e) {} }); });
+      var done = false;
+      roomCh.subscribe(function(status){
+        if (status === 'SUBSCRIBED') { doTrack(); if (!done) { done = true; res(u); } }
+        if ((status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') && done) {
+          // reconnect after a short pause so presence comes back
+          var old = roomCh; roomCh = null; setTimeout(function(){ try { sb.removeChannel(old); } catch (e) {} subscribeRoom(u); }, 2000);
+        }
+      });
+      setTimeout(function(){ if (!done) { done = true; res(u); } }, 8000);
+    });
   }
   function joinRoom(){
     if (joined) return joined;
-    joined = (async function(){
-      var u = await auth(); if (!u) return null;
-      roomCh = sb.channel(cfg.ROOM_NAME || 'h2-guardians-world', { config: { presence: { key: tabId }, broadcast: { self: false } } });
-      roomCh.on('presence', { event: 'sync' }, function(){ lastPeers = buildPeers(u.id); peerHandlers.forEach(function(h){ try { h({ peers: lastPeers, joined: [], left: [], updated: [] }); } catch (e) {} }); });
-      roomCh.on('broadcast', { event: 'msg' }, function(ev){ var p = ev.payload || {}; var hs = topicHandlers[p.topic] || []; hs.forEach(function(h){ try { h({ topic: p.topic, data: p.data, peer: p.peer, by: p.by || null, isMe: false, sameTab: false, kind: 'viewer', guest: false }); } catch (e) {} }); });
-      await new Promise(function(res){ roomCh.subscribe(function(status){ if (status === 'SUBSCRIBED') { roomCh.track({ by: u.id, p: myPresence, t: Date.now() }); res(); } }); setTimeout(res, 8000); });
-      return u;
-    })();
+    joined = (async function(){ var u = await auth(); if (!u) return null; liveUser = u; await subscribeRoom(u); return u; })();
     return joined;
   }
   var room = {
     emit: async function(topic, data){ var u = await joinRoom(); if (!u || !roomCh) return; await roomCh.send({ type: 'broadcast', event: 'msg', payload: { topic: topic, data: data, peer: tabId, by: u.id } }); },
     on: function(topic, h){ (topicHandlers[topic] = topicHandlers[topic] || []).push(h); return function(){ topicHandlers[topic] = (topicHandlers[topic] || []).filter(function(x){ return x !== h; }); }; },
-    presence: async function(patch){ Object.keys(patch || {}).forEach(function(k){ if (patch[k] === null) delete myPresence[k]; else myPresence[k] = patch[k]; }); var u = await joinRoom(); if (u && roomCh) await roomCh.track({ by: u.id, p: myPresence, t: Date.now() }); },
+    presence: async function(patch){
+      var onlyMove = true;
+      Object.keys(patch || {}).forEach(function(k){ if (patch[k] === null) delete myPresence[k]; else myPresence[k] = patch[k]; if (!MOVE_KEYS[k]) onlyMove = false; });
+      var u = await joinRoom(); if (!u || !roomCh) return;
+      if (onlyMove) { try { roomCh.send({ type: 'broadcast', event: 'pos', payload: { peer: tabId, x: myPresence.x, z: myPresence.z, r: myPresence.r } }); } catch (e) {} scheduleTrack(false); }
+      else scheduleTrack(true);
+    },
     peers: function(){ return lastPeers; },
     onPeers: function(h){ peerHandlers.push(h); return function(){ peerHandlers = peerHandlers.filter(function(x){ return x !== h; }); }; }
   };
