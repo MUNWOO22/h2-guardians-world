@@ -62,10 +62,15 @@ create policy "docs update" on public.docs for update to authenticated using (pr
 drop policy if exists "docs delete" on public.docs;
 create policy "docs delete" on public.docs for delete to authenticated using (private.can_write_doc(path));
 
-revoke all on public.docs from anon;
 revoke all on public.app_admins from anon;
 grant select, insert, update, delete on public.docs to authenticated;
 grant select on public.app_admins to authenticated;
+
+-- 실시간 알림 보완: 새로고침 직후 실시간 연결이 공개(anon) 키로 붙어도 공유 문서 변경 알림을 받도록
+-- 공유 문서(캐릭터 카드·채팅·공지)만 anon 읽기 허용. 개인 기록(data/users/...)은 계속 본인만.
+grant select on public.docs to anon;
+drop policy if exists "docs read shared (anon)" on public.docs;
+create policy "docs read shared (anon)" on public.docs for select to anon using (path not like 'data/users/%');
 
 -- 실시간 변경 알림
 alter publication supabase_realtime add table public.docs;
