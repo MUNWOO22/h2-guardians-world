@@ -937,6 +937,9 @@ function drillTick(){const D=MP.drill;if(!D)return;const now=Date.now();
 setInterval(drillTick,500);
 
 
+/* ---- admin reset of safety records (near-miss log, patrol, drill results) ---- */
+MP.applyRecReset=()=>{if(!MP.privLoaded&&!MP.local)return;const rr=Number(MP.settings.recReset)||0;if(!rr||(Number(MP.priv.flags.recSeen)||0)>=rr)return;
+  MP.priv.flags.recSeen=rr;MP.reports=MP.reports.filter(r=>(Number(r.t)||0)>rr);MP.priv.flags.hz={};MP.drillRes=null;MP.paintHz();MP.progress();flash('관리자가 안전관리 기록을 초기화했어요')};
 /* ---- report / kudos helpers ---- */
 MP.addReport=r=>{MP.reports=MP.reports.concat(r).slice(-20);MP.progress();saveAll()};
 MP.sendKudos=(to,why)=>{MP.kudos=MP.kudos.concat({to,why,t:Date.now()}).slice(-20);MP.progress();saveAll();flash((MP.nickOf(to)||'동료')+'님에게 칭찬을 보냈어요')};
@@ -1111,7 +1114,7 @@ function render(){
         ${d&&res.length?(()=>{const ts=res.map(p=>Math.max(0,Number(p.drill.sec)||0)),av=ts.reduce((a,b)=>a+b,0)/ts.length,sd=Math.sqrt(ts.reduce((a,b)=>a+(b-av)*(b-av),0)/ts.length);return `<p class="msg"><b>대피 시간</b> 평균 ${av.toFixed(1)}초 · 최단 ${Math.min(...ts)}초 · 최장 ${Math.max(...ts)}초 · 편차 ${sd.toFixed(1)}초 → 평균을 다음 훈련의 표준 대피 시간으로 정하세요. <b>도착률</b> ${Math.round(res.length/(peers.size+1)*100)}%${res.length/(peers.size+1)<.8?' · 경보가 잘 전달되지 않았을 수 있어요. 소음 구역은 경광등·문자를 함께 쓰세요.':''}</p>`})():''}
         ${d?`<h3 style="margin-top:10px">집결 결과 (${res.length}명 도착 · 접속 ${peers.size+1}명)</h3>${res.length?`<div class="scroll"><table><thead><tr><th>순위</th><th>닉네임</th><th style="text-align:right">걸린 시간</th><th>판정</th></tr></thead><tbody>${res.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(String(p.nick).slice(0,20))}</td><td class="n">${Math.max(0,Number(p.drill.sec)||0)}초</td><td>${p.drill.ok?'통과':'시간 초과'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="msg">아직 도착한 사람이 없어요.</p>'}`:''}`})()}</div>
       <div class="box"><h3>안전관리 현황</h3>${(()=>{const list2=rows();
-        const reps=[];list2.forEach(p=>(Array.isArray(p.reports)?p.reports:[]).forEach(r=>{const o=okRep(r);if(o)reps.push(o)}));
+        const rr=Number(MP.settings.recReset)||0;const reps=[];list2.forEach(p=>(Array.isArray(p.reports)?p.reports:[]).forEach(r=>{const o=okRep(r);if(o&&o.t>rr)reps.push(o)}));
         const cnt=k=>reps.filter(r=>r.sev===k).length,mx=Math.max(1,...SEV.map(([k])=>cnt(k)));
         const order=['major','minor','prop','near'],ref={major:1,minor:10,prop:30,near:600};
         const cc=k=>reps.filter(r=>r.cause===k).length,lc=k=>reps.filter(r=>r.link===k).length;
@@ -1119,7 +1122,7 @@ function render(){
         const hot=Object.entries(zc).filter(([,n])=>n>=3).map(([z,n])=>{const a=SHE.find(x=>x.id===z);return (a?a.area:z)+' '+n+'건'});
         const zs=Number(MP.settings.zeroStart)||0,days=zs?Math.max(1,Math.floor((Date.now()-zs)/864e5)+1):0;
         const hro=Array.isArray(MP.settings.hro)?MP.settings.hro:[];
-        const pAvg=list2.length?list2.reduce((n,p)=>n+Math.min(HAZ.length,Math.max(0,Number(p.hz)||0)),0)/list2.length/HAZ.length:0;
+        const pAvg=list2.length?list2.reduce((n,p)=>n+((Number(p.updatedAt)||0)>rr?Math.min(HAZ.length,Math.max(0,Number(p.hz)||0)):0),0)/list2.length/HAZ.length:0;
         const mAvg=list2.length?list2.reduce((n,p)=>n+Object.keys(p.missions||{}).filter(k=>MISSIONS.some(m=>m.id===k)).length,0)/list2.length/MISSIONS.length:0;
         const R=pAvg>=.5?(mAvg>=.5?['맡기기','팀이 스스로 잘하고 있어요. 목표만 정하고 방법은 현장에 맡기세요.']:['함께 정하기','판단력은 충분하지만 참여가 낮아요. TBM에서 의견을 묻고 함께 결정하세요.']):(mAvg>=.5?['설명하며 가르치기','의욕은 높지만 판단이 아직 서툴러요. 이유를 설명하며 현장에서 같이 조치하세요.']:['구체적으로 지시하기','판단·참여 모두 낮아요. 절차를 단계별로 지시하고 확인하세요.']);
         const big=Math.max(...order.slice(0,3).map(k=>cnt(k)));
@@ -1141,6 +1144,7 @@ function render(){
         <label class="f">응급조치 건수 · 건당 숨은 비용<input type="number" id="cC" min="0" value="5"><input type="number" id="cCc" min="0" value="100000"></label>
         <label class="f">무상해 사고 건수 · 건당 숨은 비용<input type="number" id="cD" min="0" value="${cnt('near')+cnt('prop')}"><input type="number" id="cDc" min="0" value="50000"></label></div>
         <p class="msg" id="cOut"></p>
+        <div style="margin-top:10px"><button type="button" class="ghost warn" id="adRecReset" style="width:100%">안전관리 기록 초기화 (아차사고 대장·순찰·훈련 결과·점검표)</button></div>
         <details><summary class="msg" style="cursor:pointer">설계 근거 보기</summary><p class="msg">순찰·대장: 하인리히·버드·아담스·웨버·자베타키스 사고연쇄이론 · 반복 신고 경고: 터너 재난 배양 이론 · 점검표: 고신뢰조직(HRO)·페로 정상사고 · 손실 추정: 하인리히(1:4)·시몬즈 재해코스트 · 관리감독 방식: 허시·블랜차드 상황적 리더십 · 칭찬·점수 공개: 허즈버그·매슬로·브룸·아담스 공정성 · 훈련 분석: 테일러 시간연구·섀넌·위버 · 비상 상황 분류: 존스·아네스 재난 분류</p></details>`})()}</div>
       <div class="box"><h3>채팅 초기화</h3><p class="msg">현장 채팅 기록과 화면 채팅창을 모든 사람에게서 지웁니다. 되돌릴 수 없어요.</p>
         <button type="button" class="ghost warn" id="adChatReset">채팅 전체 초기화</button></div>
@@ -1152,6 +1156,10 @@ function render(){
     $('#adClear').onclick=()=>setS({notice:''});
     $('#adDrill').onclick=()=>{const kind=$('#adDrillKind').value,dur=+$('#adDrillDur').value;setS({drill:{id:'d'+Date.now(),kind,dur,start:Date.now()}})};
     $('#adDrillEnd').onclick=()=>setS({drill:null});
+    $('#adRecReset').onclick=async e=>{const b=e.currentTarget;if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='한 번 더 누르면 모두 지워집니다 (되돌릴 수 없어요)';return}
+      b.disabled=true;const now=Date.now();await setS({recReset:now,drill:null,hro:HRO.map(()=>false)});
+      let fail=0;for(const [id,p] of Object.entries(MP.players)){if(!p)continue;try{await MP.db.doc('players/'+id).set({...p,reports:[],hz:0,drill:null,updatedAt:now})}catch(e2){fail++}}
+      MP.applyRecReset();$('#adMsg').textContent=fail?'초기화했어요. 일부 참가자 기록은 그 사람이 다시 접속할 때 지워집니다.':'안전관리 기록을 모두 초기화했어요.';render()};
     $('#adZero').onclick=()=>setS({zeroStart:Date.now()});const zo=$('#adZeroOff');if(zo)zo.onclick=()=>setS({zeroStart:0});
     const won=v=>Math.round(v).toLocaleString('ko-KR')+'원',num=id=>Math.max(0,Number($('#'+id).value)||0);
     const calc=()=>{const dct=num('cDirect'),non=num('cA')*num('cAc')+num('cB')*num('cBc')+num('cC')*num('cCc')+num('cD')*num('cDc');
@@ -1213,6 +1221,7 @@ async function start(){
   try{const s=await db.doc('data/users/'+uid+'/private').get();if(s.exists){const d=s.data()||{};
     MP.priv={badges:Array.isArray(d.badges)?d.badges.filter(x=>HEROES[x]):[],visited:Array.isArray(d.visited)?d.visited.filter(x=>SHE.some(a=>a.id===x)):[],flags:d.flags&&typeof d.flags==='object'?d.flags:{},resetSeen:d.resetSeen||null};
     MP.priv.badges.forEach(b=>badges.add(b));setBadge();refreshMarks();MP.paintHz()}}catch(e){}
+  MP.privLoaded=true;
   // public cards
   db.collection('players').onSnapshot(snap=>{MP.ready=true;clearTimeout(loadT);const next={};snap.docs.forEach(d=>{const v=d.data()||{};next[d.id]=v});MP.players=next;
     const mine=next[uid];
@@ -1224,9 +1233,9 @@ async function start(){
       flash('관리자가 점수와 미션을 초기화했어요');MP.paintHz();queueSave()}
     refreshBtn();peers.forEach(setPeerTag);const ae=document.activeElement,typing=ae&&body.contains(ae)&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName);if(!panel.hidden&&MP.tab!=='char'&&!typing)render()},()=>{$('#mpWho').textContent='참가자 정보를 불러오지 못했어요.'});
   db.collection('chat').onSnapshot(snap=>{const next={};snap.docs.forEach(d=>{const v=d.data()||{};next[d.id]=Array.isArray(v.entries)?v.entries.slice(-30):[]});MP.chats=next;feedFromChats();if(!panel.hidden&&MP.tab==='chat')render()},()=>{});
-  db.doc('admin/settings').onSnapshot(s=>{const d=s.exists?(s.data()||{}):{};MP.settings={notice:typeof d.notice==='string'?d.notice:'',muted:Array.isArray(d.muted)?d.muted.filter(x=>typeof x==='string'):[],drill:okDrill(d.drill),chatReset:Number(d.chatReset)||0,zeroStart:Number(d.zeroStart)||0,hro:Array.isArray(d.hro)?HRO.map((_,i)=>!!d.hro[i]):HRO.map(()=>false)};showNotice();
+  db.doc('admin/settings').onSnapshot(s=>{const d=s.exists?(s.data()||{}):{};MP.settings={notice:typeof d.notice==='string'?d.notice:'',muted:Array.isArray(d.muted)?d.muted.filter(x=>typeof x==='string'):[],drill:okDrill(d.drill),chatReset:Number(d.chatReset)||0,zeroStart:Number(d.zeroStart)||0,recReset:Number(d.recReset)||0,hro:Array.isArray(d.hro)?HRO.map((_,i)=>!!d.hro[i]):HRO.map(()=>false)};showNotice();
     if(MP.chatCut()&&MP.chatCut()!==MP.seenCut){MP.seenCut=MP.chatCut();MP.feedItems=MP.feedItems.filter(it=>it.t>MP.chatCut());drawFeed();Object.keys(MP.chats).forEach(id=>{MP.chats[id]=(MP.chats[id]||[]).filter(e=>(Number(e.t)||0)>MP.chatCut())});if(!panel.hidden&&MP.tab==='chat')render()}
-    const dr=MP.settings.drill;if(dr)MP.startDrill(dr,false);else if(MP.drill&&!MP.drill.practice)MP.endDrill();if(!panel.hidden&&(MP.tab==='admin'||MP.tab==='chat'))render()},()=>{});
+    MP.applyRecReset();const dr=MP.settings.drill;if(dr)MP.startDrill(dr,false);else if(MP.drill&&!MP.drill.practice)MP.endDrill();if(!panel.hidden&&(MP.tab==='admin'||MP.tab==='chat'))render()},()=>{});
   if(checkMissions())queueSave();refreshBtn();
 }
 start();
