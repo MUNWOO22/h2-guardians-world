@@ -787,7 +787,7 @@ async function connect(){
   if(!r){$('#mode').textContent='혼자 둘러보기';$('#mode').className='chip solo';return}
   room=r;$('#mode').className='chip live';
   const sync=list=>{const seen=new Set();
-    list.forEach(p=>{if(p.isMe||p.kind!=='viewer')return;seen.add(p.peer);const pr=p.presence||{};
+    list.forEach(p=>{if(p.sameTab||p.kind!=='viewer')return;seen.add(p.peer);const pr=p.presence||{};
       const hero=HEROES[pr.hero]?pr.hero:null;let ex=peers.get(p.peer);
       if(!ex){ex={x:+pr.x||-27,z:+pr.z||0,r:+pr.r||0,by:p.by,hero:null,ch:null};peers.set(p.peer,ex)}
       ex.x=Number.isFinite(+pr.x)?+pr.x:ex.x;ex.z=Number.isFinite(+pr.z)?+pr.z:ex.z;ex.r=Number.isFinite(+pr.r)?+pr.r:ex.r;
@@ -795,9 +795,9 @@ async function connect(){
       setPeerTag(ex)});
     [...peers.keys()].forEach(k=>{if(!seen.has(k)){const p=peers.get(k);if(p.ch)scene.remove(p.ch.g);peers.delete(k)}});
     $('#mode').textContent='접속 '+(peers.size+1)+'명';
-    resolveNames([...new Set(list.filter(p=>p.by&&!p.isMe&&!nameCache[p.by]).map(p=>p.by))]);};
+    resolveNames([...new Set(list.filter(p=>p.by&&!p.sameTab&&!nameCache[p.by]).map(p=>p.by))]);};
   room.onPeers(ch=>sync(ch.peers));sync(room.peers());
-  room.on('say',m=>{if(m.isMe)return;if(window.__MP&&__MP.isMuted(m.by))return;const p=peers.get(m.peer);const t=m.data&&typeof m.data.text==='string'?m.data.text.slice(0,60):'';if(p&&p.ch&&t)showBubble(p,t);if(t&&window.__MP)__MP.feed(m.by,t,false)});
+  room.on('say',m=>{if(m.sameTab)return;if(window.__MP&&__MP.isMuted(m.by))return;const p=peers.get(m.peer);const t=m.data&&typeof m.data.text==='string'?m.data.text.slice(0,60):'';if(p&&p.ch&&t)showBubble(p,t);if(t&&window.__MP)__MP.feed(m.by,t,false)});
   if(me.hero)room.presence({x:+me.x.toFixed(2),z:+me.z.toFixed(2),r:+me.yaw.toFixed(2),hero:me.hero}).catch(()=>{});
 }
 setTimeout(()=>{if($('#mode').textContent==='연결 중…')$('#mode').textContent='혼자 둘러보기'},10000);
