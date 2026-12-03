@@ -148,6 +148,15 @@ body{color:var(--fg);font-family:var(--body);font-size:15px;overflow:hidden;
 .mp .chatf{display:flex;gap:6px}.mp .chatf input{flex:1;min-width:0}
 .mp .emos{display:flex;gap:6px;flex-wrap:wrap}.mp .emos button{font-size:20px;background:var(--panel);border:1.5px solid var(--line);border-radius:10px;padding:6px 10px;cursor:pointer}
 .mp .scroll{overflow-x:auto}
+.mp input[type=number]{background:var(--panel);border:1.5px solid var(--line);color:var(--fg);border-radius:10px;padding:8px 9px;font:14px var(--body);width:100%}
+.mp .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mp .tq{display:grid;gap:6px}.mp .tq button{text-align:left;padding:9px 11px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);color:var(--fg);font:14px var(--body);cursor:pointer}
+.mp .tq button.ok{border-color:#3ddc97;background:rgba(61,220,151,.16)}.mp .tq button.no{border-color:#ff4d5a;background:rgba(255,77,90,.14)}
+.mp .tag{display:inline-block;font-size:11.5px;color:var(--cyan);border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-right:4px}
+.mp .bar{height:12px;border-radius:6px;background:var(--panel);overflow:hidden}.mp .bar i{display:block;height:100%;background:var(--amber)}
+.mp .brow{display:grid;grid-template-columns:110px 1fr 70px;gap:8px;align-items:center;font-size:13px}
+.mp .warnbox{border:1.5px solid #ff8a2a;border-radius:10px;padding:8px 10px;font-size:13px}
+.notice.zero{background:#1f9d63}
 .feed{position:absolute;left:12px;bottom:150px;width:min(340px,calc(100% - 150px));display:flex;flex-direction:column;gap:4px;pointer-events:none;z-index:6}
 .feed p{margin:0;align-self:flex-start;max-width:100%;background:rgba(7,22,48,.82);color:var(--fg);border-radius:10px;padding:5px 9px;font-size:13px;line-height:1.35;overflow-wrap:anywhere;transition:opacity .6s}
 .feed p b{color:var(--cyan);margin-right:6px;font-weight:700}
@@ -216,6 +225,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
         <div class="tabs" role="tablist">
           <button type="button" role="tab" data-t="char" aria-selected="true">내 캐릭터</button>
           <button type="button" role="tab" data-t="mission" aria-selected="false">미션·순위</button>
+          <button type="button" role="tab" data-t="theory" aria-selected="false">안전이론</button>
           <button type="button" role="tab" data-t="chat" aria-selected="false">채팅</button>
           <button type="button" role="tab" data-t="admin" aria-selected="false" hidden id="tabAdmin">관리자</button>
         </div>
@@ -808,8 +818,51 @@ const MISSIONS=[
   {id:'meet',pts:10,title:'현장에서 동료 만나기 (3m 이내)'},
   {id:'greet',pts:5,title:'채팅으로 동료에게 안전 인사하기'},
   {id:'drill',pts:20,title:'비상 훈련 때 제한 시간 안에 집결지 도착하기'},
+  {id:'nearmiss',pts:10,title:'아차사고 1건 신고하기 (하인리히·버드)'},
+  {id:'kudos',pts:5,title:'동료에게 안전 칭찬 카드 보내기 (매슬로·허즈버그)'},
+  {id:'theory',pts:20,title:'안전이론 퀴즈 20문제 이상 맞히기'},
 ];
-const DRILLS={leak:['수소 누출 감지','압축기실 인근 수소 누출 경보'],fire:['화재 발생','개질설비 화재 경보'],quake:['지진 발생','진도 5 이상 지진 감지'],power:['정전·설비 정지','연료전지 계통 비상 정지']};
+/* ---- safety theory content (course weeks 2~14) ---- */
+const TQ=[
+ {w:2,t:'하인리히 도미노 이론',q:'하인리히 도미노 이론에서 사고를 막으려면 어떤 도미노를 제거해야 할까요?',o:['사회적 환경·유전적 요소','개인적 결함','불안전한 행동·불안전한 상태','상해'],a:2,e:'하인리히는 5개 도미노 중 세 번째인 불안전한 행동·상태를 없애면 연쇄가 끊긴다고 봤어요.'},
+ {w:2,t:'하인리히 법칙',q:'하인리히 법칙(1:29:300)에서 300은 무엇일까요?',o:['사망 사고','중상','경상','상해 없는 사고(아차사고)'],a:3,e:'중상 1건 뒤에는 경상 29건, 상해 없는 사고 300건이 있어요. 아차사고를 잡는 것이 큰 사고를 막는 길입니다.'},
+ {w:2,t:'하인리히 사고 원인',q:'하인리히가 분석한 사고 원인 중 가장 큰 비중(약 88%)을 차지한 것은?',o:['불안전한 행동','불안전한 상태','불가항력','설비 노후'],a:0,e:'하인리히는 불안전한 행동 88%, 불안전한 상태 10%, 불가항력 2%로 분석했어요.'},
+ {w:3,t:'버드 수정 도미노',q:'버드의 수정 도미노 이론에서 사고의 첫 번째 원인은?',o:['유전적 요인','관리(통제)의 부족','불안전한 행동','상해'],a:1,e:'버드는 관리의 부족 → 기본원인 → 직접원인 → 사고 → 상해·손실로, 관리 책임을 출발점에 놓았어요.'},
+ {w:3,t:'버드 법칙',q:'버드의 1:10:30:600 법칙에서 30은 무엇일까요?',o:['중상','경상','물적 손실만 있는 사고','상해·손실 없는 사고'],a:2,e:'중상 1 : 경상 10 : 물적 손실 30 : 상해·손실 없는 사고 600이에요.'},
+ {w:4,t:'아담스 이론',q:'아담스 이론에서 관리자의 잘못된 판단·지시를 무엇이라고 할까요?',o:['작전적 에러','전술적 에러','관리 구조','개인적 결함'],a:0,e:'관리 구조 → 작전적 에러(관리자) → 전술적 에러(불안전 행동·상태) → 사고 → 상해 순서예요.'},
+ {w:4,t:'웨버 이론',q:'웨버 사고연쇄 이론의 첫 단계는?',o:['관리의 부족','유전과 환경','에너지 방출','작업 지시'],a:1,e:'웨버는 유전과 환경 → 인간의 실수 → 불안전한 행동·상태 → 사고 → 상해로 설명해요.'},
+ {w:5,t:'자베타키스 이론',q:'자베타키스 이론에서 사고는 무엇으로 정의될까요?',o:['관리의 부족','개인적 결함','에너지나 위험물의 비정상적 방출','불안전한 상태'],a:2,e:'개인·환경 요인 → 불안전한 행동·상태 → 에너지·위험물의 비정상적 방출(사고) → 상해·손실로 봐요. 수소 누출이 바로 이 사례입니다.'},
+ {w:6,t:'존스의 재난 분류',q:'존스(Jones)의 재난 분류에서 지진은 어디에 속할까요?',o:['인위재난','준자연재난','자연재난(지구물리학적 재난)','기술재난'],a:2,e:'존스는 재난을 자연재난, 준자연재난, 인위재난으로 나누고, 지진을 자연재난 중 지구물리학적 재난에 넣었어요.'},
+ {w:7,t:'아네스의 재난 분류',q:'아네스(Anesth)의 분류에서 수소 설비 폭발 사고는?',o:['자연재해 · 기후성','자연재해 · 지진성','인위재해 · 사고성','인위재해 · 계획적'],a:2,e:'아네스는 자연재해(기후성·지진성)와 인위재해(고의적·사고성)로 나눠요. 설비 폭발은 인위재해 중 사고성 재해입니다.'},
+ {w:9,t:'터너의 재난 배양 이론',q:'재난 배양 이론에서 위험 징후가 쌓이지만 무시되는 단계는?',o:['정상기','배양기','촉발 사건','문화적 재조정'],a:1,e:'터너는 정상기 → 배양기 → 촉발 사건 → 발생 → 구조·구출 → 문화적 재조정으로 설명했어요. 배양기의 약한 신호를 잡아야 합니다.'},
+ {w:9,t:'페로의 정상사고 이론',q:'페로의 정상사고 이론에서 사고를 피하기 어렵게 만드는 시스템 특성은?',o:['단순한 구조와 느슨한 결합','복잡한 상호작용과 긴밀한 결합','인력 부족','낮은 임금'],a:1,e:'복잡하게 얽히고 긴밀하게 연결된 시스템에서는 작은 고장이 연쇄되어 사고가 "정상적으로" 일어난다고 봤어요.'},
+ {w:9,t:'고신뢰조직(HRO) 이론',q:'고신뢰조직(HRO)의 5원칙이 아닌 것은?',o:['실패에 대한 집착','단순화 거부','비용 최소화 우선','전문성 존중'],a:2,e:'5원칙은 실패에 대한 집착, 단순화 거부, 운영에 대한 민감성, 회복탄력성 몰입, 전문성 존중이에요.'},
+ {w:10,t:'하인리히 재해코스트',q:'하인리히의 재해코스트에서 직접비 : 간접비 비율은?',o:['1 : 1','1 : 4','4 : 1','1 : 10'],a:1,e:'간접비가 직접비의 4배라서, 총 재해손실은 직접비의 약 5배로 봐요.'},
+ {w:10,t:'시몬즈 재해코스트',q:'시몬즈 방식에서 총 재해비용은?',o:['직접비 × 5','보험코스트 + 비보험코스트','간접비 × 4','보상비 + 벌금'],a:1,e:'비보험코스트 = A×휴업상해 + B×통원상해 + C×응급조치 + D×무상해사고 건수로 계산해요.'},
+ {w:10,t:'무재해 운동',q:'무재해 운동 이념 3원칙이 아닌 것은?',o:['무의 원칙','참가의 원칙','선취의 원칙','처벌의 원칙'],a:3,e:'무(無)의 원칙, 참가의 원칙, 선취(안전제일)의 원칙이 3원칙이에요.'},
+ {w:11,t:'매슬로 욕구단계',q:'매슬로 욕구 5단계에서 두 번째 단계는?',o:['생리적 욕구','안전 욕구','존경 욕구','자아실현 욕구'],a:1,e:'생리 → 안전 → 사회적(소속) → 존경 → 자아실현 순서예요. 안전은 가장 기본적인 욕구 중 하나입니다.'},
+ {w:11,t:'허즈버그 2요인',q:'허즈버그 2요인 이론의 "동기요인"은?',o:['임금','작업 조건','성취감과 인정','회사 정책'],a:2,e:'임금·작업 조건·정책은 불만을 줄이는 위생요인이고, 성취·인정·책임이 만족을 높이는 동기요인이에요.'},
+ {w:11,t:'알더퍼 ERG',q:'알더퍼 ERG 이론의 세 욕구는?',o:['존재·관계·성장','생리·안전·존경','성취·권력·친교','위생·동기·보상'],a:0,e:'Existence(존재), Relatedness(관계), Growth(성장)이에요. 상위 욕구가 좌절되면 하위 욕구로 돌아간다고 봤어요.'},
+ {w:12,t:'맥그리거 X·Y 이론',q:'맥그리거 Y이론의 인간관은?',o:['일을 싫어해 통제해야 한다','스스로 목표를 세우고 책임지려 한다','보상만으로 움직인다','변화를 싫어한다'],a:1,e:'Y이론은 사람이 자율적으로 책임지려 한다고 보고, 참여와 자율을 강조해요.'},
+ {w:12,t:'브룸 기대이론',q:'브룸 기대이론에서 동기를 결정하는 요소가 아닌 것은?',o:['기대','수단성','유의성','위생요인'],a:3,e:'동기 = 기대 × 수단성 × 유의성이에요. 노력하면 성과가 나고, 성과가 보상으로 이어지고, 그 보상이 가치 있어야 움직입니다.'},
+ {w:12,t:'아담스 공정성 이론',q:'아담스 공정성 이론에서 사람들이 비교하는 것은?',o:['자신의 투입 대비 산출을 다른 사람과','자신의 임금을 작년과','팀 목표와 회사 목표를','자신의 능력과 적성을'],a:0,e:'투입 대비 산출의 비율을 남과 비교해 불공정하다고 느끼면 동기가 떨어져요. 그래서 점수 기준을 모두에게 공개합니다.'},
+ {w:13,t:'블레이크·모튼 관리그리드',q:'관리그리드에서 가장 바람직한 리더 유형은?',o:['(1,1) 무관심형','(9,1) 과업형','(5,5) 중도형','(9,9) 팀형'],a:3,e:'생산(과업)과 사람 모두에 높은 관심을 두는 (9,9) 팀형이 이상적인 유형이에요.'},
+ {w:13,t:'피들러 상황적합 이론',q:'피들러 이론에서 리더 유형을 측정하는 척도는?',o:['LPC(가장 싫은 동료) 척도','성숙도 척도','관리그리드','욕구 단계'],a:0,e:'LPC 점수로 과업지향·관계지향 리더를 구분하고, 상황의 호의성에 맞춰 배치해야 한다고 봤어요.'},
+ {w:13,t:'하우스 경로-목표 이론',q:'하우스 경로-목표 이론의 리더 행동이 아닌 것은?',o:['지시적','지원적','성취지향적','방임적'],a:3,e:'지시적·지원적·참여적·성취지향적 리더십 네 가지예요.'},
+ {w:13,t:'허시·블랜차드 3차원 리더십',q:'능력과 의지가 모두 높은 부하에게 맞는 리더십은?',o:['지시형','설득(코칭)형','참여(지원)형','위임형'],a:3,e:'부하의 준비도(성숙도)가 높을수록 지시 → 설득 → 참여 → 위임으로 바꿔요.'},
+ {w:13,t:'바스 변혁적 리더십',q:'바스의 변혁적 리더십 요소가 아닌 것은?',o:['이상적 영향력','영감적 동기부여','개별적 배려','조건적 보상'],a:3,e:'조건적 보상은 거래적 리더십 요소예요. 변혁적 리더십은 이상적 영향력, 영감적 동기부여, 지적 자극, 개별적 배려입니다.'},
+ {w:14,t:'테일러 과학적 관리',q:'테일러 과학적 관리법의 핵심 도구는?',o:['시간·동작 연구','호손 실험','욕구 단계','관리그리드'],a:0,e:'작업을 시간과 동작 단위로 분석해 표준 작업을 정했어요. 비상훈련 집결 시간 분석이 같은 원리입니다.'},
+ {w:14,t:'메이요 인간관계론',q:'메이요의 호손 실험이 밝힌 생산성의 핵심 요인은?',o:['조명 밝기','인간관계와 비공식 집단','임금 수준','작업 시간'],a:1,e:'물리적 조건보다 관심·소속감·비공식 집단 같은 인간관계가 생산성에 더 큰 영향을 준다는 결과예요.'},
+ {w:14,t:'섀넌·위버 커뮤니케이션',q:'섀넌·위버 모델에서 메시지 전달을 방해하는 요소는?',o:['정보원','채널','잡음(Noise)','수신자'],a:2,e:'정보원 → 송신기 → 채널 → 수신기 → 목적지 사이에 잡음이 끼어들어요. 경보는 짧고 분명해야 하는 이유입니다.'},
+];
+const SEV=[['near','아차사고 (상해·손실 없음)'],['prop','물적 손실'],['minor','경상'],['major','중상']];
+const CAUSE=[['act','불안전한 행동'],['cond','불안전한 상태'],['force','불가항력']];
+const LINK=[['mgmt','관리·감독 부족 (버드 1단계 · 아담스 관리구조·작전적 에러)'],['basic','기본 원인: 개인·작업 요인 (하인리히 개인적 결함 · 웨버 인간의 실수)'],['direct','직접 원인: 불안전한 행동·상태 (하인리히 3번째 도미노)'],['energy','에너지·위험물 방출 차단 (자베타키스)'],['none','끊을 수 있는 고리 없음 (불가항력)']];
+const KUDOS=['보호구를 잘 착용했어요','위험을 먼저 알려 줬어요','작업 전 점검을 꼼꼼히 했어요','동료를 도와줬어요','아차사고를 신고했어요'];
+const HRO=['실패에 대한 집착: 아차사고를 매주 검토한다','단순화 거부: 원인을 한 가지로 단정하지 않는다','운영에 대한 민감성: 현장 상황을 실시간으로 공유한다','회복탄력성 몰입: 비상훈련을 정기적으로 한다','전문성 존중: 가장 잘 아는 사람이 결정한다'];
+const okRep=r=>r&&typeof r==='object'&&SEV.some(x=>x[0]===r.sev)&&CAUSE.some(x=>x[0]===r.cause)?{t:Number(r.t)||0,zone:SHE.some(a=>a.id===r.zone)?r.zone:'common',sev:r.sev,cause:r.cause,link:LINK.some(x=>x[0]===r.link)?r.link:'none',text:String(r.text||'').slice(0,60)}:null;
+const theoryOk=()=>{const f=MP.priv.flags.tq;return f&&typeof f==='object'?Object.keys(f).filter(k=>f[k]===1).length:0};
+const DRILLS={leak:['수소 누출 감지','압축기실 인근 수소 누출 경보','인위재난 · 사고성(아네스) / 인위재난(존스)'],fire:['화재 발생','개질설비 화재 경보','인위재난 · 사고성(아네스) / 인위재난(존스)'],quake:['지진 발생','진도 5 이상 지진 감지','자연재난 · 지구물리학적(존스) / 자연재해 · 지진성(아네스)'],power:['정전·설비 정지','연료전지 계통 비상 정지','인위재난 · 사고성(아네스) / 인위재난(존스)']};
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HEX=/^#[0-9a-f]{6}$/i;
 const okLook=l=>{const o={helmet:LOOKS.helmet[l&&l.helmet]?l.helmet:'none',vest:LOOKS.vest[l&&l.vest]?l.vest:'none'};
@@ -818,7 +871,7 @@ const okLook=l=>{const o={helmet:LOOKS.helmet[l&&l.helmet]?l.helmet:'none',vest:
   return o};
 const MP={db:null,uid:null,admin:false,nick:'',look:{helmet:'none',vest:'none'},hero:null,
   draft:null,players:{},chats:{},settings:{notice:'',muted:[]},priv:{badges:[],visited:[],flags:{},resetSeen:null},missions:{},
-  tab:'char',ready:false,lastChat:0,saveT:null};
+  tab:'char',ready:false,lastChat:0,saveT:null,reports:[],kudos:[],tqi:0};
 window.__MP=MP;
 const panel=$('#mp'),body=$('#mpBody');
 
@@ -840,21 +893,21 @@ MP.chatCut=()=>Number(MP.settings.chatReset)||0;
 MP.isMuted=by=>{const id=by===undefined?MP.uid:by;return !!id&&Array.isArray(MP.settings.muted)&&MP.settings.muted.includes(id)};
 
 /* ---- scoring ---- */
-function score(){let s=badges.size*5;MISSIONS.forEach(m=>{if(MP.missions[m.id])s+=m.pts});return s}
+function score(){let s=badges.size*5+theoryOk()*2;MISSIONS.forEach(m=>{if(MP.missions[m.id])s+=m.pts});return s}
 function refreshBtn(){$('#mpBtn').textContent='함께하기 · '+score()+'점'}
 function checkMissions(){let changed=false;const v=new Set(MP.priv.visited);
-  const want={quiz6:badges.size>=6,she7:SHE.every(a=>v.has(a.id)),evac:v.has('fire'),meet:!!MP.priv.flags.meet,greet:!!MP.priv.flags.greet,drill:!!MP.priv.flags.drill};
+  const want={quiz6:badges.size>=6,she7:SHE.every(a=>v.has(a.id)),evac:v.has('fire'),meet:!!MP.priv.flags.meet,greet:!!MP.priv.flags.greet,drill:!!MP.priv.flags.drill,nearmiss:MP.reports.length>0,kudos:MP.kudos.length>0,theory:theoryOk()>=20};
   MISSIONS.forEach(m=>{if(want[m.id]&&!MP.missions[m.id]){MP.missions[m.id]=Date.now();changed=true;flash('미션 완료! '+m.title+' +'+m.pts+'점')}});
   return changed}
-MP.progress=()=>{checkMissions();refreshBtn();queueSave();if(!panel.hidden&&MP.tab==='mission')render()};
+MP.progress=()=>{checkMissions();refreshBtn();queueSave();if(!panel.hidden&&(MP.tab==='mission'||MP.tab==='theory'))render()};
 const LKEY='h2world-mp-local';
-function saveLocal(){MP.priv.badges=[...badges];const rec={nick:MP.nick,hero:MP.hero||me.hero||'munwoo',look:okLook(MP.look),missions:MP.missions,priv:MP.priv,chats:(MP.chats.local||[]).slice(-30)};
+function saveLocal(){MP.priv.badges=[...badges];const rec={nick:MP.nick,hero:MP.hero||me.hero||'munwoo',look:okLook(MP.look),missions:MP.missions,priv:MP.priv,reports:MP.reports.slice(-20),chats:(MP.chats.local||[]).slice(-30)};
   try{localStorage.setItem(LKEY,JSON.stringify(rec))}catch(e){}
-  if(MP.nick)MP.players={local:{nick:MP.nick,hero:rec.hero,look:rec.look,score:score(),missions:MP.missions}}}
+  if(MP.nick)MP.players={local:{nick:MP.nick,hero:rec.hero,look:rec.look,score:score(),missions:MP.missions,reports:rec.reports,theory:theoryOk()}}}
 function loadLocal(){let r=null;try{r=JSON.parse(localStorage.getItem(LKEY)||'null')}catch(e){}MP.local=true;MP.uid='local';
   if(r&&typeof r==='object'){MP.nick=String(r.nick||'').slice(0,20);MP.hero=HEROES[r.hero]?r.hero:null;MP.look=okLook(r.look);MP.missions=r.missions&&typeof r.missions==='object'?r.missions:{};
     const p=r.priv||{};MP.priv={badges:Array.isArray(p.badges)?p.badges.filter(x=>HEROES[x]):[],visited:Array.isArray(p.visited)?p.visited.filter(x=>SHE.some(a=>a.id===x)):[],flags:p.flags&&typeof p.flags==='object'?p.flags:{},resetSeen:null};
-    MP.priv.badges.forEach(b=>badges.add(b));setBadge();refreshMarks();MP.chats={local:Array.isArray(r.chats)?r.chats.slice(-30):[]}}
+    MP.priv.badges.forEach(b=>badges.add(b));setBadge();refreshMarks();MP.chats={local:Array.isArray(r.chats)?r.chats.slice(-30):[]};MP.reports=Array.isArray(r.reports)?r.reports.map(okRep).filter(Boolean).slice(-20):[]}
   if(MP.nick){MP.players={local:{nick:MP.nick,hero:MP.hero||'munwoo',look:MP.look,score:score(),missions:MP.missions}};const b=$('#pickSaved');if(!$('#pick').hidden){b.hidden=false;b.textContent='저장된 캐릭터 "'+MP.nick+'"(으)로 입장'}}
   if(checkMissions())saveLocal();refreshBtn()}
 function queueSave(){if(MP.local){clearTimeout(MP.saveT);MP.saveT=setTimeout(saveLocal,300);return}if(!MP.db||!MP.uid)return;clearTimeout(MP.saveT);MP.saveT=setTimeout(saveAll,600)}
@@ -862,7 +915,7 @@ async function saveAll(){if(MP.local){saveLocal();return}if(!MP.db||!MP.uid)retu
   MP.priv.badges=[...badges];
   try{await MP.db.doc('data/users/'+MP.uid+'/private').set({badges:MP.priv.badges,visited:MP.priv.visited.slice(0,20),flags:MP.priv.flags,resetSeen:MP.priv.resetSeen||null,updatedAt:Date.now()})}catch(e){}
   if(!MP.nick)return;
-  try{await MP.db.doc('players/'+MP.uid).set({nick:MP.nick,hero:MP.hero||me.hero||'munwoo',look:okLook(MP.look),score:score(),missions:MP.missions,badges:badges.size,drill:MP.drillRes||null,resetAt:(MP.players[MP.uid]&&MP.players[MP.uid].resetAt)||null,updatedAt:Date.now()})}catch(e){flash('저장하지 못했어요. 권한을 확인해 주세요')}}
+  try{await MP.db.doc('players/'+MP.uid).set({nick:MP.nick,hero:MP.hero||me.hero||'munwoo',look:okLook(MP.look),score:score(),missions:MP.missions,badges:badges.size,drill:MP.drillRes||null,reports:MP.reports.slice(-20),kudos:MP.kudos.slice(-20),theory:theoryOk(),resetAt:(MP.players[MP.uid]&&MP.players[MP.uid].resetAt)||null,updatedAt:Date.now()})}catch(e){flash('저장하지 못했어요. 권한을 확인해 주세요')}}
 
 /* ---- emergency drill: alarm -> everyone runs to the assembly point before time runs out ---- */
 const AX=-29,AZ=11;let beacon=null,actx=null;
@@ -966,6 +1019,47 @@ function render(){
         <button type="button" class="ghost" id="mpPractice" ${MP.drill?'disabled':''}>혼자 연습해 보기 (90초)</button></div>
       <div class="box"><h3>현장 안전 순위</h3>${list.length?`<div class="scroll"><table><thead><tr><th>순위</th><th>닉네임</th><th>히어로</th><th style="text-align:right">점수</th></tr></thead><tbody>${list.slice(0,30).map((p,i)=>`<tr class="${p.id===MP.uid?'me':''}"><td>${i+1}</td><td>${esc(String(p.nick).slice(0,20))}${p.id===MP.uid?' (나)':''}</td><td>${esc(HEROES[p.hero]?HEROES[p.hero].name:'-')}</td><td class="n">${Math.max(0,Number(p.score)||0)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="msg">아직 저장된 캐릭터가 없어요. 내 캐릭터 탭에서 첫 캐릭터를 저장해 보세요.</p>'}</div>`;
   }
+  if(MP.tab==='theory'){
+    const others=rows().filter(p=>p.id!==MP.uid);
+    const got=rows().reduce((n,p)=>n+(Array.isArray(p.kudos)?p.kudos.filter(k=>k&&k.to===MP.uid).length:0),0);
+    const f=MP.priv.flags.tq&&typeof MP.priv.flags.tq==='object'?MP.priv.flags.tq:{};const i=Math.max(0,Math.min(TQ.length-1,MP.tqi|0)),Q=TQ[i],st=f['q'+i];
+    const shz=a=>a.area+(a.hero?' ('+a.hero+')':'');
+    body.innerHTML=need+`<div class="box"><h3>아차사고 신고</h3>
+      <p class="msg"><span class="tag">하인리히 1:29:300</span><span class="tag">버드 1:10:30:600</span> 큰 사고 1건 뒤에는 수백 건의 작은 신호가 있어요. 다친 사람이 없어도 "아차" 했던 순간을 남겨 주세요. 관리자 화면에는 이름 없이 집계됩니다.</p>
+      <label class="f">어디서<select id="trZone">${SHE.map(a=>`<option value="${a.id}">${esc(shz(a))}</option>`).join('')}</select></label>
+      <div class="grid2"><label class="f">결과<select id="trSev">${SEV.map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
+      <label class="f">직접 원인<select id="trCause">${CAUSE.map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></label></div>
+      <label class="f">어느 고리를 끊었으면 막을 수 있었나요? <span class="tag">사고연쇄이론</span><select id="trLink">${LINK.map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
+      <label class="f">무슨 일이 있었나요 (60자)<input type="text" id="trText" maxlength="60" placeholder="예: 압축기실 앞 배관 연결부에서 가스 냄새"></label>
+      <button type="button" class="primary" id="trSend" ${MP.db||MP.local?'':'disabled'}>신고하기</button><p class="msg" id="trMsg"></p>
+      ${MP.reports.length?`<p class="msg">내 신고 ${MP.reports.length}건 · 최근: ${esc(MP.reports.slice(-1)[0].text||'(내용 없음)')}</p>`:''}</div>
+    <div class="box"><h3>안전 칭찬 카드</h3>
+      <p class="msg"><span class="tag">매슬로 존경 욕구</span><span class="tag">허즈버그 동기요인</span><span class="tag">메이요 인간관계</span> 안전하게 일한 동료를 인정해 주세요. 내가 받은 칭찬 <b>${got}개</b></p>
+      ${others.length?`<div class="grid2"><label class="f">누구에게<select id="kdTo">${others.slice(0,50).map(p=>`<option value="${esc(p.id)}">${esc(String(p.nick).slice(0,20))}</option>`).join('')}</select></label>
+      <label class="f">칭찬 내용<select id="kdWhy">${KUDOS.map((k,j)=>`<option value="${j}">${esc(k)}</option>`).join('')}</select></label></div>
+      <button type="button" class="ghost" id="kdSend">칭찬 보내기</button>`:'<p class="msg">함께 접속한 동료가 저장되면 칭찬을 보낼 수 있어요.</p>'}<p class="msg" id="kdMsg"></p></div>
+    <div class="box"><h3>안전이론 퀴즈 · ${theoryOk()}/${TQ.length} 정답</h3>
+      <p class="msg"><span class="tag">${Q.w}주차</span><span class="tag">${esc(Q.t)}</span> 정답 1개당 2점, 20개 이상 맞히면 미션 +20점</p>
+      <p style="margin:4px 0 2px;font-weight:600">${i+1}. ${esc(Q.q)}</p>
+      <div class="tq">${Q.o.map((o,j)=>`<button type="button" data-tq="${j}" class="${st===1&&j===Q.a?'ok':''}" ${st===1?'disabled':''}>${esc(o)}</button>`).join('')}</div>
+      <p class="msg" id="tqMsg">${st===1?'정답! '+esc(Q.e):''}</p>
+      <div style="display:flex;gap:6px"><button type="button" class="ghost" id="tqPrev" ${i===0?'disabled':''} style="flex:1">이전</button><button type="button" class="ghost" id="tqNext" style="flex:1">${i===TQ.length-1?'처음으로':'다음'}</button></div></div>
+    <div class="box"><h3>점수는 이렇게 매겨져요</h3>
+      <p class="msg"><span class="tag">아담스 공정성</span><span class="tag">브룸 기대이론</span> 모두에게 같은 기준이 공개돼요. 노력한 만큼 점수가 오르고, 점수는 순위에 바로 반영됩니다.</p>
+      <p class="msg">히어로 퀴즈 1개 5점 · 안전이론 퀴즈 1개 2점 · ${MISSIONS.map(m=>esc(m.title)+' '+m.pts+'점').join(' · ')}</p></div>`;
+    body.onclick=async e=>{
+      const tb=e.target.closest('[data-tq]');
+      if(tb){const j=+tb.dataset.tq;if(j===Q.a){const tq={...(MP.priv.flags.tq||{})};tq['q'+i]=1;MP.priv.flags.tq=tq;flash('정답! +2점');MP.progress();render()}
+        else{tb.classList.add('no');$('#tqMsg').textContent='아쉬워요. 다른 답을 골라 보세요.'}return}
+      if(e.target.closest('#tqPrev')){MP.tqi=Math.max(0,i-1);render();return}
+      if(e.target.closest('#tqNext')){MP.tqi=i===TQ.length-1?0:i+1;render();return}
+      if(e.target.closest('#trSend')){const r=okRep({t:Date.now(),zone:$('#trZone').value,sev:$('#trSev').value,cause:$('#trCause').value,link:$('#trLink').value,text:$('#trText').value.trim()});
+        if(!r)return;if(!MP.nick){$('#trMsg').textContent='먼저 내 캐릭터 탭에서 닉네임을 저장해 주세요.';return}
+        MP.reports=MP.reports.concat(r).slice(-20);MP.progress();await saveAll();flash('아차사고를 신고했어요. 고마워요!');render();return}
+      if(e.target.closest('#kdSend')){const to=$('#kdTo').value,why=+$('#kdWhy').value;if(!MP.nick){$('#kdMsg').textContent='먼저 내 캐릭터 탭에서 닉네임을 저장해 주세요.';return}
+        MP.kudos=MP.kudos.concat({to,why,t:Date.now()}).slice(-20);MP.progress();await saveAll();flash(MP.nickOf(to)+'님에게 칭찬을 보냈어요');render();return}
+    };
+  }
   if(MP.tab==='chat'){
     const all=[];Object.entries(MP.chats).forEach(([id,arr])=>{if(MP.isMuted(id))return;(arr||[]).forEach(e=>{if((Number(e.t)||0)>MP.chatCut())all.push({id,t:Number(e.t)||0,text:String(e.text||'').slice(0,60)})})});
     all.sort((a,b)=>a.t-b.t);
@@ -983,11 +1077,42 @@ function render(){
       <div class="box"><h3>비상 훈련 발령</h3>${(()=>{const d=okDrill(MP.settings.drill);const on=d&&Date.now()-d.start<(d.dur+60)*1000;
         const res=d?list.filter(p=>p.drill&&p.drill.id===d.id).sort((a,b)=>a.drill.sec-b.drill.sec):[];
         return `${on?`<p class="msg"><b>진행 중:</b> ${esc(DRILLS[d.kind][0])} · 제한 ${d.dur}초</p>`:''}
-        <label class="f">상황<select id="adDrillKind">${Object.entries(DRILLS).map(([k,v])=>`<option value="${k}">${esc(v[0])} — ${esc(v[1])}</option>`).join('')}</select></label>
+        <label class="f">상황<select id="adDrillKind">${Object.entries(DRILLS).map(([k,v])=>`<option value="${k}">${esc(v[0])} — ${esc(v[1])} [${esc(v[2].split(' / ')[0])}]</option>`).join('')}</select></label>
         <label class="f">제한 시간<select id="adDrillDur"><option value="60">60초</option><option value="90" selected>90초</option><option value="120">120초</option><option value="180">180초</option></select></label>
         <div style="display:flex;gap:6px"><button type="button" class="primary" id="adDrill" style="flex:1;background:#d61f2c;color:#fff">비상 경보 울리기</button><button type="button" class="ghost" id="adDrillEnd">훈련 종료</button></div>
         <p class="msg">접속한 모든 사람에게 사이렌·빨간 화면·집결지 빛기둥이 나타나요. 지금 접속하지 않은 사람에게는 보이지 않습니다.</p>
+        ${d?`<p class="msg"><span class="tag">재난 분류</span> ${esc(DRILLS[d.kind][2])}</p>`:''}
+        ${d&&res.length?(()=>{const ts=res.map(p=>Math.max(0,Number(p.drill.sec)||0)),av=ts.reduce((a,b)=>a+b,0)/ts.length,sd=Math.sqrt(ts.reduce((a,b)=>a+(b-av)*(b-av),0)/ts.length);return `<p class="msg"><span class="tag">테일러 시간연구</span> 평균 ${av.toFixed(1)}초 · 최단 ${Math.min(...ts)}초 · 최장 ${Math.max(...ts)}초 · 편차 ${sd.toFixed(1)}초. 다음 훈련의 표준 대피 시간으로 활용하세요. <span class="tag">섀넌·위버</span> 도착률 ${Math.round(res.length/(peers.size+1)*100)}%가 낮으면 경보 문구·소리(잡음)를 점검하세요.</p>`})():''}
         ${d?`<h3 style="margin-top:10px">집결 결과 (${res.length}명 도착 · 접속 ${peers.size+1}명)</h3>${res.length?`<div class="scroll"><table><thead><tr><th>순위</th><th>닉네임</th><th style="text-align:right">걸린 시간</th><th>판정</th></tr></thead><tbody>${res.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(String(p.nick).slice(0,20))}</td><td class="n">${Math.max(0,Number(p.drill.sec)||0)}초</td><td>${p.drill.ok?'통과':'시간 초과'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="msg">아직 도착한 사람이 없어요.</p>'}`:''}`})()}</div>
+      <div class="box"><h3>안전이론 대시보드</h3>${(()=>{const list2=rows();
+        const reps=[];list2.forEach(p=>(Array.isArray(p.reports)?p.reports:[]).forEach(r=>{const o=okRep(r);if(o)reps.push(o)}));
+        const cnt=k=>reps.filter(r=>r.sev===k).length,mx=Math.max(1,...SEV.map(([k])=>cnt(k)));
+        const order=['major','minor','prop','near'],bird={major:1,minor:10,prop:30,near:600};
+        const cc=k=>reps.filter(r=>r.cause===k).length,lc=k=>reps.filter(r=>r.link===k).length;
+        const recent=reps.filter(r=>Date.now()-r.t<14*864e5),zc={};recent.forEach(r=>{zc[r.zone]=(zc[r.zone]||0)+1});
+        const hot=Object.entries(zc).filter(([,n])=>n>=3).map(([z,n])=>{const a=SHE.find(x=>x.id===z);return (a?a.area:z)+' '+n+'건'});
+        const zs=Number(MP.settings.zeroStart)||0,days=zs?Math.max(1,Math.floor((Date.now()-zs)/864e5)+1):0;
+        const hro=Array.isArray(MP.settings.hro)?MP.settings.hro:[];
+        const tAvg=list2.length?list2.reduce((n,p)=>n+Math.min(TQ.length,Math.max(0,Number(p.theory)||0)),0)/list2.length/TQ.length:0;
+        const mAvg=list2.length?list2.reduce((n,p)=>n+Object.keys(p.missions||{}).filter(k=>MISSIONS.some(m=>m.id===k)).length,0)/list2.length/MISSIONS.length:0;
+        const R=tAvg>=.5?(mAvg>=.5?['R4','위임형','능력·의지 모두 높아요. 목표만 주고 방법은 팀에 맡기세요.']:['R3','참여(지원)형','지식은 충분하지만 참여가 낮아요. 의견을 묻고 함께 결정하세요.']):(mAvg>=.5?['R2','설득(코칭)형','의욕은 높지만 지식이 부족해요. 이유를 설명하며 가르치세요.']:['R1','지시형','지식·참여 모두 낮아요. 절차를 구체적으로 지시하고 확인하세요.']);
+        return `<p class="msg"><b>무재해 운동</b> ${days?`· 무재해 <b>${days}일째</b> (현장 화면 위쪽에 모두에게 표시돼요)`:'· 아직 시작하지 않았어요'}</p>
+        <div style="display:flex;gap:6px;margin-bottom:6px"><button type="button" class="primary" id="adZero" style="flex:1">${days?'무재해 기록 다시 시작(재해 발생)':'무재해 운동 시작'}</button>${days?'<button type="button" class="ghost" id="adZeroOff">끄기</button>':''}</div>
+        <p class="msg"><b>아차사고 피라미드</b> · 신고 ${reps.length}건 <span class="tag">버드 1:10:30:600</span></p>
+        ${order.map(k=>`<div class="brow"><span>${esc(SEV.find(x=>x[0]===k)[1].split(' (')[0])}</span><div class="bar"><i style="width:${Math.round(cnt(k)/mx*100)}%"></i></div><span class="n">${cnt(k)}건 · 기준 ${bird[k]}</span></div>`).join('')}
+        <p class="msg" style="margin-top:6px"><b>직접 원인</b> <span class="tag">하인리히 88:10:2</span> ${CAUSE.map(([k,v])=>`${esc(v)} ${reps.length?Math.round(cc(k)/reps.length*100):0}%`).join(' · ')}</p>
+        <p class="msg"><b>끊을 고리</b> <span class="tag">사고연쇄이론</span> ${LINK.map(([k,v])=>`${esc(v.split(' (')[0])} ${lc(k)}건`).join(' · ')}</p>
+        ${hot.length?`<div class="warnbox"><b>약한 신호 누적 경고</b> <span class="tag">터너 재난 배양</span> 최근 14일 같은 구역 신고 3건 이상: ${esc(hot.join(', '))}. 배양기 징후일 수 있으니 현장 점검을 권해요.</div>`:'<p class="msg">최근 14일 동안 한 구역에 3건 이상 몰린 신고는 없어요. <span class="tag">터너 재난 배양</span></p>'}
+        <p class="msg" style="margin-top:8px"><b>고신뢰조직 5원칙 점검</b> <span class="tag">HRO</span> <span class="tag">페로 정상사고</span> ${hro.filter(Boolean).length}/5</p>
+        <div class="tq">${HRO.map((h,j)=>`<button type="button" data-hro="${j}" class="${hro[j]?'ok':''}">${hro[j]?'✓ ':''}${esc(h)}</button>`).join('')}</div>
+        <p class="msg" style="margin-top:8px"><b>리더십 추천</b> <span class="tag">허시·블랜차드</span> 팀 이론 정답률 ${Math.round(tAvg*100)}% · 미션 완료율 ${Math.round(mAvg*100)}% → <b>${R[0]} ${R[1]}</b>. ${R[2]} 지향점은 과업과 사람 모두를 챙기는 (9,9) 팀형입니다 <span class="tag">블레이크·모튼</span></p>
+        <p class="msg" style="margin-top:8px"><b>재해코스트 계산기</b> <span class="tag">하인리히 1:4</span><span class="tag">시몬즈</span></p>
+        <div class="grid2"><label class="f">직접비(보상비, 원)<input type="number" id="cDirect" min="0" value="10000000"></label><label class="f">보험코스트(원)<input type="number" id="cIns" min="0" value="10000000"></label></div>
+        <div class="grid2"><label class="f">휴업상해 건수 · 평균 비보험비<input type="number" id="cA" min="0" value="1"><input type="number" id="cAc" min="0" value="3000000"></label>
+        <label class="f">통원상해 건수 · 평균 비보험비<input type="number" id="cB" min="0" value="2"><input type="number" id="cBc" min="0" value="800000"></label>
+        <label class="f">응급조치 건수 · 평균 비보험비<input type="number" id="cC" min="0" value="5"><input type="number" id="cCc" min="0" value="100000"></label>
+        <label class="f">무상해사고 건수 · 평균 비보험비<input type="number" id="cD" min="0" value="${cnt('near')+cnt('prop')}"><input type="number" id="cDc" min="0" value="50000"></label></div>
+        <p class="msg" id="cOut"></p>`})()}</div>
       <div class="box"><h3>채팅 초기화</h3><p class="msg">현장 채팅 기록과 화면 채팅창을 모든 사람에게서 지웁니다. 되돌릴 수 없어요.</p>
         <button type="button" class="ghost warn" id="adChatReset">채팅 전체 초기화</button></div>
       <div class="box"><h3>참가자 관리</h3>${list.length?`<div class="scroll"><table><thead><tr><th>닉네임</th><th style="text-align:right">점수</th><th>채팅</th><th>점수</th></tr></thead><tbody>${list.map(p=>`<tr><td>${esc(String(p.nick).slice(0,20))}${p.id===MP.uid?' (나)':''}</td><td class="n">${Math.max(0,Number(p.score)||0)}</td><td><button type="button" class="ghost ${MP.isMuted(p.id)?'':'warn'}" data-mute="${esc(p.id)}">${MP.isMuted(p.id)?'제한 해제':'채팅 제한'}</button></td><td><button type="button" class="ghost warn" data-reset="${esc(p.id)}">초기화</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="msg">저장된 참가자가 없어요.</p>'}
@@ -998,11 +1123,17 @@ function render(){
     $('#adClear').onclick=()=>setS({notice:''});
     $('#adDrill').onclick=()=>{const kind=$('#adDrillKind').value,dur=+$('#adDrillDur').value;setS({drill:{id:'d'+Date.now(),kind,dur,start:Date.now()}})};
     $('#adDrillEnd').onclick=()=>setS({drill:null});
+    $('#adZero').onclick=()=>setS({zeroStart:Date.now()});const zo=$('#adZeroOff');if(zo)zo.onclick=()=>setS({zeroStart:0});
+    const won=v=>Math.round(v).toLocaleString('ko-KR')+'원',num=id=>Math.max(0,Number($('#'+id).value)||0);
+    const calc=()=>{const dct=num('cDirect'),non=num('cA')*num('cAc')+num('cB')*num('cBc')+num('cC')*num('cCc')+num('cD')*num('cDc');
+      $('#cOut').innerHTML=`하인리히: 총 손실 ≈ 직접비 × 5 = <b>${won(dct*5)}</b> (간접비 ${won(dct*4)})<br>시몬즈: 보험코스트 ${won(num('cIns'))} + 비보험코스트 ${won(non)} = <b>${won(num('cIns')+non)}</b>`};
+    body.querySelectorAll('#cDirect,#cIns,#cA,#cAc,#cB,#cBc,#cC,#cCc,#cD,#cDc').forEach(x=>x.oninput=calc);calc();
     $('#adChatReset').onclick=async e=>{const b=e.currentTarget;if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='한 번 더 누르면 모두 지워집니다';return}
       b.disabled=true;const now=Date.now();await setS({chatReset:now});
       let fail=0;for(const id of Object.keys(MP.chats)){try{await MP.db.doc('chat/'+id).set({entries:[],clearedAt:now})}catch(e2){fail++}}
       MP.chats={};MP.feedItems=[];drawFeed();$('#adMsg').textContent=fail?'채팅을 숨겼어요. 일부 기록은 지우지 못했지만 화면에는 보이지 않습니다.':'채팅을 모두 초기화했어요.'};
-    body.onclick=async e=>{const m=e.target.closest('[data-mute]'),r=e.target.closest('[data-reset]');
+    body.onclick=async e=>{const m=e.target.closest('[data-mute]'),r=e.target.closest('[data-reset]'),hb=e.target.closest('[data-hro]');
+      if(hb){const cur=HRO.map((_,j)=>!!(MP.settings.hro||[])[j]);cur[+hb.dataset.hro]=!cur[+hb.dataset.hro];await setS({hro:cur});return}
       if(m){const id=m.dataset.mute,cur=new Set(MP.settings.muted||[]);cur.has(id)?cur.delete(id):cur.add(id);await setS({muted:[...cur]})}
       if(r){const id=r.dataset.reset;if(r.dataset.armed!=='1'){r.dataset.armed='1';r.textContent='한 번 더 누르면 초기화';return}
         try{const p=MP.players[id]||{};await MP.db.doc('players/'+id).set({...p,score:0,missions:{},badges:0,resetAt:Date.now()});$('#adMsg').textContent='점수와 미션을 초기화했어요.'}catch(e2){$('#adMsg').textContent='초기화하지 못했어요.'}}};
@@ -1034,7 +1165,8 @@ function feedFromChats(){const all=[];Object.entries(MP.chats).forEach(([id,arr]
 setInterval(drawFeed,10000);
 
 /* ---- notice banner ---- */
-function showNotice(){const n=String(MP.settings.notice||'').slice(0,80);$('#notice').hidden=!n;$('#notice').textContent=n?'공지 · '+n:''}
+function showNotice(){const n=String(MP.settings.notice||'').slice(0,80),z=Number(MP.settings.zeroStart)||0;const days=z?Math.max(1,Math.floor((Date.now()-z)/864e5)+1):0;
+  const parts=[];if(days)parts.push('무재해 '+days+'일째');if(n)parts.push('공지 · '+n);const el=$('#notice');el.hidden=!parts.length;el.textContent=parts.join('  |  ');el.classList.toggle('zero',!!days&&!n)}
 
 /* ---- saved character on the entry screen ---- */
 $('#pickSaved').onclick=()=>{if(!MP.nick)return;const h=MP.hero||'munwoo';$('#pick').hidden=true;try{localStorage.setItem('h2world-hero',h)}catch(e){}me.name=MP.nick;spawn(h);if(room)room.presence({x:+me.x.toFixed(2),z:+me.z.toFixed(2),r:+me.yaw.toFixed(2),hero:h}).catch(()=>{})};
@@ -1055,15 +1187,15 @@ async function start(){
   // public cards
   db.collection('players').onSnapshot(snap=>{MP.ready=true;clearTimeout(loadT);const next={};snap.docs.forEach(d=>{const v=d.data()||{};next[d.id]=v});MP.players=next;
     const mine=next[uid];
-    if(mine&&!MP.nick){MP.nick=String(mine.nick||'').slice(0,20);MP.hero=HEROES[mine.hero]?mine.hero:null;MP.look=okLook(mine.look);MP.missions=mine.missions&&typeof mine.missions==='object'?{...mine.missions}:{};if(mine.drill&&typeof mine.drill==='object')MP.drillRes=mine.drill;
+    if(mine&&!MP.nick){MP.nick=String(mine.nick||'').slice(0,20);MP.hero=HEROES[mine.hero]?mine.hero:null;MP.look=okLook(mine.look);MP.missions=mine.missions&&typeof mine.missions==='object'?{...mine.missions}:{};if(mine.drill&&typeof mine.drill==='object')MP.drillRes=mine.drill;MP.reports=Array.isArray(mine.reports)?mine.reports.map(okRep).filter(Boolean).slice(-20):[];MP.kudos=Array.isArray(mine.kudos)?mine.kudos.filter(k=>k&&typeof k.to==='string').slice(-20):[];
       if(MP.nick&&!$('#pick').hidden){const b=$('#pickSaved');b.hidden=false;b.textContent='저장된 캐릭터 "'+MP.nick+'"(으)로 입장'}
       if(me.ch&&MP.nick){me.name=MP.nick;spawn(me.hero)}}
     if(mine&&mine.resetAt&&mine.resetAt!==MP.priv.resetSeen){ // an admin reset this player
       MP.priv.resetSeen=mine.resetAt;MP.missions={};MP.priv.visited=[];MP.priv.flags={};badges.clear();setBadge();refreshMarks();try{localStorage.setItem('h2world-badges','[]')}catch(e){}
       flash('관리자가 점수와 미션을 초기화했어요');queueSave()}
-    refreshBtn();peers.forEach(setPeerTag);if(!panel.hidden&&MP.tab!=='char')render()},()=>{$('#mpWho').textContent='참가자 정보를 불러오지 못했어요.'});
+    refreshBtn();peers.forEach(setPeerTag);const ae=document.activeElement,typing=ae&&body.contains(ae)&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName);if(!panel.hidden&&MP.tab!=='char'&&!typing)render()},()=>{$('#mpWho').textContent='참가자 정보를 불러오지 못했어요.'});
   db.collection('chat').onSnapshot(snap=>{const next={};snap.docs.forEach(d=>{const v=d.data()||{};next[d.id]=Array.isArray(v.entries)?v.entries.slice(-30):[]});MP.chats=next;feedFromChats();if(!panel.hidden&&MP.tab==='chat')render()},()=>{});
-  db.doc('admin/settings').onSnapshot(s=>{const d=s.exists?(s.data()||{}):{};MP.settings={notice:typeof d.notice==='string'?d.notice:'',muted:Array.isArray(d.muted)?d.muted.filter(x=>typeof x==='string'):[],drill:okDrill(d.drill),chatReset:Number(d.chatReset)||0};showNotice();
+  db.doc('admin/settings').onSnapshot(s=>{const d=s.exists?(s.data()||{}):{};MP.settings={notice:typeof d.notice==='string'?d.notice:'',muted:Array.isArray(d.muted)?d.muted.filter(x=>typeof x==='string'):[],drill:okDrill(d.drill),chatReset:Number(d.chatReset)||0,zeroStart:Number(d.zeroStart)||0,hro:Array.isArray(d.hro)?HRO.map((_,i)=>!!d.hro[i]):HRO.map(()=>false)};showNotice();
     if(MP.chatCut()&&MP.chatCut()!==MP.seenCut){MP.seenCut=MP.chatCut();MP.feedItems=MP.feedItems.filter(it=>it.t>MP.chatCut());drawFeed();Object.keys(MP.chats).forEach(id=>{MP.chats[id]=(MP.chats[id]||[]).filter(e=>(Number(e.t)||0)>MP.chatCut())});if(!panel.hidden&&MP.tab==='chat')render()}
     const dr=MP.settings.drill;if(dr)MP.startDrill(dr,false);else if(MP.drill&&!MP.drill.practice)MP.endDrill();if(!panel.hidden&&(MP.tab==='admin'||MP.tab==='chat'))render()},()=>{});
   if(checkMissions())queueSave();refreshBtn();
