@@ -1272,7 +1272,7 @@ function frame(now){
     me.ch.g.position.set(me.x,me.moving?Math.abs(Math.sin(me.ch.phase))*0.06:0,me.z);me.ch.g.rotation.y=me.yaw;animate(me.ch,me.moving,dt);
     ring.visible=me.tx!=null;if(me.tx!=null)ring.position.set(me.tx,0.12,me.tz);
     if(me.bubble&&now>me.bubbleT){me.ch.g.remove(me.bubble);me.bubble=null}
-    if(room&&now-lastSent>120&&(Math.abs(me.x-sx)>0.02||Math.abs(me.z-sz)>0.02)){lastSent=now;sx=me.x;sz=me.z;room.presence({x:+me.x.toFixed(2),z:+me.z.toFixed(2),r:+me.yaw.toFixed(2)}).catch(()=>{})}
+    if(room&&now-lastSent>200&&(Math.abs(me.x-sx)>0.02||Math.abs(me.z-sz)>0.02)){lastSent=now;sx=me.x;sz=me.z;room.presence({x:+me.x.toFixed(2),z:+me.z.toFixed(2),r:+me.yaw.toFixed(2)}).catch(()=>{})}
   }
   // NPCs: idle bob, face the player when close
   let nearest=null,nd=1e9;

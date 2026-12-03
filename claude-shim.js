@@ -102,12 +102,16 @@
 
   /* ---------- room ----------
      Supabase limits how often presence can change, so a moving character must not re-track on every step.
-     Identity (hero, and a position snapshot) goes through presence at most every 3 s;
-     live positions go through broadcast 'pos' messages and are merged into what peers() returns. */
+     Supabase cuts a client off (ClientPresenceRateLimitReached) when it tracks too often, and the
+     others then stop seeing it. So: identity changes (hero) track at most every 4 s, a moving
+     character refreshes its presence snapshot at most every 20 s, and live positions go through
+     broadcast 'pos' messages that are merged into what peers() returns. A watchdog rejoins the
+     channel with back-off if it drops. */
   var tabId = Math.random().toString(36).slice(2, 10);
   var roomCh = null, myPresence = {}, peerHandlers = [], topicHandlers = {}, joined = null, lastPeers = [], liveUser = null;
   var livePos = {};         // peer key -> latest {x,z,r} from broadcast
-  var trackTimer = null, lastTrack = 0;
+  var trackTimer = null, lastTrack = 0, rejoinT = null, backoff = 2000;
+  var ID_GAP = 4000, MOVE_GAP = 20000;
   var MOVE_KEYS = { x: 1, z: 1, r: 1 };
   function buildPeers(){
     var st = roomCh ? roomCh.presenceState() : {}; var out = [];
@@ -119,7 +123,14 @@
   }
   function firePeers(){ lastPeers = buildPeers(); peerHandlers.forEach(function(h){ try { h({ peers: lastPeers, joined: [], left: [], updated: [] }); } catch (e) {} }); }
   function doTrack(){ if (!roomCh || !liveUser) return; lastTrack = Date.now(); trackTimer = null; try { roomCh.track({ by: liveUser.id, p: myPresence, t: lastTrack }); } catch (e) {} }
-  function scheduleTrack(now){ if (now || Date.now() - lastTrack > 3000) { clearTimeout(trackTimer); doTrack(); } else if (!trackTimer) trackTimer = setTimeout(doTrack, 3000 - (Date.now() - lastTrack)); }
+  function scheduleTrack(identity){ var gap = identity ? ID_GAP : MOVE_GAP, since = Date.now() - lastTrack;
+    if (since >= gap) { clearTimeout(trackTimer); doTrack(); return; }
+    if (identity) { clearTimeout(trackTimer); trackTimer = setTimeout(doTrack, gap - since); }
+    else if (!trackTimer) trackTimer = setTimeout(doTrack, gap - since); }
+  function rejoin(u){ if (rejoinT) return; var old = roomCh; roomCh = null;
+    rejoinT = setTimeout(function(){ rejoinT = null; try { if (old) sb.removeChannel(old); } catch (e) {} subscribeRoom(u); }, backoff);
+    backoff = Math.min(backoff * 2, 30000); }
+  setInterval(function(){ if (liveUser && joined && !rejoinT && (!roomCh || roomCh.state === 'closed' || roomCh.state === 'errored')) rejoin(liveUser); }, 10000);
   function subscribeRoom(u){
     return new Promise(function(res){
       roomCh = sb.channel(cfg.ROOM_NAME || 'h2-guardians-world', { config: { presence: { key: tabId }, broadcast: { self: false } } });
@@ -128,11 +139,8 @@
       roomCh.on('broadcast', { event: 'msg' }, function(ev){ var p = ev.payload || {}; var hs = topicHandlers[p.topic] || []; hs.forEach(function(h){ try { h({ topic: p.topic, data: p.data, peer: p.peer, by: p.by || null, isMe: false, sameTab: false, kind: 'viewer', guest: false }); } catch (e) {} }); });
       var done = false;
       roomCh.subscribe(function(status){
-        if (status === 'SUBSCRIBED') { doTrack(); if (!done) { done = true; res(u); } }
-        if ((status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') && done) {
-          // reconnect after a short pause so presence comes back
-          var old = roomCh; roomCh = null; setTimeout(function(){ try { sb.removeChannel(old); } catch (e) {} subscribeRoom(u); }, 2000);
-        }
+        if (status === 'SUBSCRIBED') { backoff = 2000; if (Date.now() - lastTrack >= ID_GAP) doTrack(); else scheduleTrack(true); if (!done) { done = true; res(u); } }
+        if ((status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') && done) rejoin(u);
       });
       setTimeout(function(){ if (!done) { done = true; res(u); } }, 8000);
     });
@@ -149,7 +157,7 @@
       var onlyMove = true;
       Object.keys(patch || {}).forEach(function(k){ if (patch[k] === null) delete myPresence[k]; else myPresence[k] = patch[k]; if (!MOVE_KEYS[k]) onlyMove = false; });
       var u = await joinRoom(); if (!u || !roomCh) return;
-      if (onlyMove) { try { roomCh.send({ type: 'broadcast', event: 'pos', payload: { peer: tabId, x: myPresence.x, z: myPresence.z, r: myPresence.r } }); } catch (e) {} scheduleTrack(false); }
+      if (onlyMove) { if (roomCh.state === 'joined') try { roomCh.send({ type: 'broadcast', event: 'pos', payload: { peer: tabId, x: myPresence.x, z: myPresence.z, r: myPresence.r } }); } catch (e) {} scheduleTrack(false); }
       else scheduleTrack(true);
     },
     peers: function(){ return lastPeers; },
